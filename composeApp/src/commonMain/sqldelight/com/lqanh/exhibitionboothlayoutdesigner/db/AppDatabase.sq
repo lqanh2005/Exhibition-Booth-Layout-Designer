@@ -88,6 +88,9 @@ SELECT * FROM placed_item WHERE boothId = ? ORDER BY id;
 insertItem:
 INSERT INTO placed_item(boothId, typeId, x, y, rotation) VALUES (?, ?, ?, ?, ?);
 
+insertItemWithId:
+INSERT INTO placed_item(id, boothId, typeId, x, y, rotation) VALUES (?, ?, ?, ?, ?, ?);
+
 moveItem:
 UPDATE placed_item SET x = ?, y = ? WHERE id = ?;
 

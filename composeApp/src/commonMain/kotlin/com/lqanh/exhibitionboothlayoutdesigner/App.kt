@@ -131,6 +131,10 @@ fun App(repo: BoothRepository) {
                             onRemove = vm::removeItem,
                             onSaveVersion = { label -> vm.saveVersion(label, nowMillis()) },
                             onMoveInside = vm::moveInside,
+                            canUndo = vm.canUndo.collectAsState().value,
+                            canRedo = vm.canRedo.collectAsState().value,
+                            onUndo = vm::undo,
+                            onRedo = vm::redo,
                         )
                     }
                 }

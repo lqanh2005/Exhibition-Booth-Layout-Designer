@@ -66,6 +66,7 @@ fun LayoutCanvas(
     onSelect: (Long?) -> Unit,
     onMove: (id: Long, x: Int, y: Int) -> Unit,
     modifier: Modifier = Modifier,
+    onPan: ((Offset) -> Unit)? = null,
 ) {
     val cols = booth.cols.coerceAtLeast(1)
     val rows = booth.rows.coerceAtLeast(1)
@@ -83,6 +84,7 @@ fun LayoutCanvas(
     val currentRows by rememberUpdatedState(rows)
     val select by rememberUpdatedState(onSelect)
     val move by rememberUpdatedState(onMove)
+    val pan by rememberUpdatedState(onPan)
 
     fun hit(pos: Offset, cell: Float): PlacedItem? {
         val cx = pos.x / cell
@@ -102,13 +104,17 @@ fun LayoutCanvas(
             }
             .pointerInput(Unit) {
                 var cell = 1f
+                var panning = false
                 detectDragGestures(
                     onDragStart = { pos ->
                         cell = cellSizePx(size.width.toFloat(), size.height.toFloat(), currentCols, currentRows)
-                        hit(pos, cell)?.let { drag = Drag(it.id, Offset.Zero); select(it.id) }
+                        val h = hit(pos, cell)
+                        if (h != null) { drag = Drag(h.id, Offset.Zero); select(h.id) }
+                        panning = h == null && pan != null
                     },
                     onDrag = { change, amount ->
                         drag?.let { change.consume(); drag = it.copy(total = it.total + amount) }
+                        if (panning) { change.consume(); pan?.invoke(amount) }
                     },
                     onDragEnd = {
                         drag?.let { d ->

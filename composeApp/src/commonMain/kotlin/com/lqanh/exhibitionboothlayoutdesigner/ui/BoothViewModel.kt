@@ -1,5 +1,8 @@
 package com.lqanh.exhibitionboothlayoutdesigner.ui
 
+import com.lqanh.exhibitionboothlayoutdesigner.domain.UndoHistory
+import kotlinx.coroutines.flow.MutableStateFlow
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lqanh.exhibitionboothlayoutdesigner.data.BoothRepository
@@ -54,15 +57,30 @@ class BoothViewModel(private val repo: BoothRepository, val boothId: Long) : Vie
     fun saveType(t: EquipmentType) = launch { repo.saveType(t.copy(boothId = boothId)) }
     fun deleteType(id: Long) = launch { repo.deleteType(id) }
 
+    private val history = UndoHistory()
+    private val _canUndo = MutableStateFlow(false)
+    private val _canRedo = MutableStateFlow(false)
+    val canUndo: StateFlow<Boolean> = _canUndo
+    val canRedo: StateFlow<Boolean> = _canRedo
+
+    private fun syncHistory() { _canUndo.value = history.canUndo; _canRedo.value = history.canRedo }
+
+    /** Records the layout before a change so it can be undone. */
+    private fun recordUndo() { history.record(state.value.items); syncHistory() }
+
+    fun undo() = launch { history.undo(state.value.items)?.let { repo.replaceItems(boothId, it) }; syncHistory() }
+    fun redo() = launch { history.redo(state.value.items)?.let { repo.replaceItems(boothId, it) }; syncHistory() }
+
     fun addItem(typeId: Long, onAdded: (Long) -> Unit = {}) = launch {
         val s = state.value
         val booth = s.booth ?: return@launch
         val type = s.types.firstOrNull { it.id == typeId } ?: return@launch
         val (x, y) = firstFreeCell(booth, s.types.associateBy { it.id }, s.items, type)
+        recordUndo()
         onAdded(repo.addItem(boothId, typeId, x, y))
     }
 
-    fun moveItem(id: Long, x: Int, y: Int) = launch { repo.moveItem(id, x, y) }
+    fun moveItem(id: Long, x: Int, y: Int) = launch { recordUndo(); repo.moveItem(id, x, y) }
 
     /** Moves an item that ended up outside the booth (e.g. after shrinking it) to the first free cell. */
     fun moveInside(id: Long) = launch {
@@ -71,14 +89,15 @@ class BoothViewModel(private val repo: BoothRepository, val boothId: Long) : Vie
         val item = s.items.firstOrNull { it.id == id } ?: return@launch
         val type = s.types.firstOrNull { it.id == item.typeId } ?: return@launch
         val (x, y) = firstFreeCell(booth, s.types.associateBy { it.id }, s.items.filter { it.id != id }, type)
+        recordUndo()
         repo.moveItem(id, x, y)
         if (item.rotation != 0) repeat((360 - item.rotation) / 90) { repo.rotateItem(id) }
     }
-    fun rotateItem(id: Long) = launch { repo.rotateItem(id) }
-    fun removeItem(id: Long) = launch { repo.removeItem(id) }
+    fun rotateItem(id: Long) = launch { recordUndo(); repo.rotateItem(id) }
+    fun removeItem(id: Long) = launch { recordUndo(); repo.removeItem(id) }
     fun setInstalled(typeId: Long, qty: Int) = launch { repo.setInstalled(boothId, typeId, qty) }
     fun saveVersion(label: String, now: Long) = launch { repo.saveVersion(boothId, label, now) }
-    fun restoreVersion(versionId: Long) = launch { repo.restoreVersion(versionId) }
+    fun restoreVersion(versionId: Long) = launch { recordUndo(); repo.restoreVersion(versionId) }
 
     private fun launch(block: suspend () -> Unit) {
         viewModelScope.launch { block() }

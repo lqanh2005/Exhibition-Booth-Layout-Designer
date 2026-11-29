@@ -106,4 +106,19 @@ class BoothRepositoryTest {
         assertTrue(r.booths().first().isEmpty())
         assertTrue(r.items(b).first().isEmpty())
     }
+
+    @Test fun replaceItemsRestoresLayoutWithSameIds() = runTest {
+        val r = repo()
+        val b = r.createBooth(booth)
+        val t = r.typeId(b, Category.TABLE)
+        val first = r.addItem(b, t, 0, 0)
+        val before = r.items(b).first()
+        r.moveItem(first, 4, 4)
+        r.addItem(b, t, 2, 2)
+        r.replaceItems(b, before)
+        assertEquals(before, r.items(b).first())
+        // a later add must not reuse an id that undo may bring back
+        val next = r.addItem(b, t, 6, 0)
+        assertTrue(next > first)
+    }
 }

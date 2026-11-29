@@ -1,6 +1,20 @@
 package com.lqanh.exhibitionboothlayoutdesigner.ui.editor
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.focusable
+import androidx.compose.material.icons.automirrored.filled.Redo
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -100,8 +114,17 @@ fun EditorScreen(
     onSaveVersion: (String) -> Unit,
     initialSelected: Long? = null,
     onMoveInside: (Long) -> Unit = {},
+    canUndo: Boolean = false,
+    canRedo: Boolean = false,
+    onUndo: () -> Unit = {},
+    onRedo: () -> Unit = {},
 ) {
     val booth = s.booth ?: return
+    var zoom by rememberSaveable { mutableStateOf(1f) }
+    val hScroll = rememberScrollState()
+    val vScroll = rememberScrollState()
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     var selected by remember { mutableStateOf(initialSelected) }
     var showSave by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
@@ -112,14 +135,36 @@ fun EditorScreen(
     seenIds = ids
 
     Scaffold(
+        modifier = Modifier.focusRequester(focus).focusable().onPreviewKeyEvent { e ->
+            if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            val ctrl = e.isCtrlPressed || e.isMetaPressed
+            val sel = selected
+            when {
+                ctrl && e.key == Key.Z && e.isShiftPressed -> { onRedo(); true }
+                ctrl && e.key == Key.Z -> { onUndo(); true }
+                ctrl && e.key == Key.Y -> { onRedo(); true }
+                ctrl && (e.key == Key.Equals || e.key == Key.Plus || e.key == Key.NumPadAdd) -> { zoom = clampZoom(zoom * ZOOM_STEP); true }
+                ctrl && (e.key == Key.Minus || e.key == Key.NumPadSubtract) -> { zoom = clampZoom(zoom / ZOOM_STEP); true }
+                ctrl && (e.key == Key.Zero || e.key == Key.NumPad0) -> { zoom = 1f; true }
+                !ctrl && sel != null && (e.key == Key.Delete || e.key == Key.Backspace) -> { onRemove(sel); true }
+                !ctrl && sel != null && e.key == Key.R -> { onRotate(sel); true }
+                e.key == Key.Escape && sel != null -> { selected = null; true }
+                else -> false
+            }
+        },
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             BackTopBar(
                 booth.name, onBack,
                 subtitle = "${metres(booth.widthCm)} × ${metres(booth.depthCm)} · grid ${booth.gridCm} cm · ${booth.cols}×${booth.rows} cells",
             ) {
+                IconButton(onClick = onUndo, enabled = canUndo) {
+                    Icon(Icons.AutoMirrored.Filled.Undo, "Undo", tint = if (canUndo) Color.White else Color.White.copy(alpha = 0.4f))
+                }
+                IconButton(onClick = onRedo, enabled = canRedo) {
+                    Icon(Icons.AutoMirrored.Filled.Redo, "Redo", tint = if (canRedo) Color.White else Color.White.copy(alpha = 0.4f))
+                }
                 IconButton(onClick = { onOpen("checklist") }) { Icon(Icons.Default.Checklist, "Checklist") }
-                IconButton(onClick = { onOpen("versions") }) { Icon(Icons.Default.History, "Versions") }
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "More") }
                     DropdownMenu(menu, onDismissRequest = { menu = false }) {
@@ -127,6 +172,8 @@ fun EditorScreen(
                             onClick = { menu = false; onOpen("setup") })
                         DropdownMenuItem(text = { Text("Equipment catalog") }, leadingIcon = { Icon(Icons.Default.Category, null) },
                             onClick = { menu = false; onOpen("catalog") })
+                        DropdownMenuItem(text = { Text("Versions") }, leadingIcon = { Icon(Icons.Default.History, null) },
+                            onClick = { menu = false; onOpen("versions") })
                         DropdownMenuItem(text = { Text("Save version") }, leadingIcon = { Icon(Icons.Default.Save, null) },
                             onClick = { menu = false; showSave = true })
                     }
@@ -154,19 +201,23 @@ fun EditorScreen(
                             TintChip("${(floorUsage(s) * 100).toInt()}% floor used", Palette.Orange, Icons.Default.PieChart)
                             TintChip("Entrance: ${booth.entranceSide.label().lowercase()}", Palette.Purple, Icons.Default.MeetingRoom)
                         }
-                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                        Box(Modifier.weight(1f).fillMaxWidth().zoomGestures { f -> zoom = clampZoom(zoom * f) }) {
                             BoardWithRulers(
                                 s, selected,
                                 canvas = { m ->
                                     LayoutCanvas(
                                         booth, s.types, s.items, s.issues, s.labels, selected,
                                         onSelect = { selected = it }, onMove = onMove, modifier = m,
+                                        onPan = { d -> hScroll.dispatchRawDelta(-d.x); vScroll.dispatchRawDelta(-d.y) },
                                     )
                                 },
                                 modifier = Modifier.fillMaxSize(), bottomInset = 58.dp,
+                                zoom = zoom, hScroll = hScroll, vScroll = vScroll,
                             )
+                            ZoomControls(zoom, { zoom = it }, Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp))
                             FloatingSelectionBar(s, selected, onRotate, onRemove, onMoveInside,
-                                Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp, start = 10.dp, end = 10.dp))
+                                Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp, start = 10.dp, end = 10.dp),
+                                compact = !wide)
                         }
                     }
                 }

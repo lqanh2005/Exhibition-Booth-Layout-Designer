@@ -77,6 +77,17 @@ class BoothRepository(
         }
     }
 
+    /** Replaces the booth's whole layout, keeping item ids (used by undo/redo). Items of deleted types are skipped. */
+    suspend fun replaceItems(boothId: Long, items: List<PlacedItem>) = withContext(io) {
+        q.transaction {
+            val types = q.selectTypes(boothId).executeAsList().map { it.id }.toSet()
+            q.deleteItemsOfBooth(boothId)
+            items.filter { it.typeId in types }.forEach {
+                q.insertItemWithId(it.id, boothId, it.typeId, it.x.toLong(), it.y.toLong(), it.rotation.toLong())
+            }
+        }
+    }
+
     suspend fun moveItem(id: Long, x: Int, y: Int) = withContext(io) { q.moveItem(x.toLong(), y.toLong(), id) }
 
     suspend fun rotateItem(id: Long) = withContext(io) {

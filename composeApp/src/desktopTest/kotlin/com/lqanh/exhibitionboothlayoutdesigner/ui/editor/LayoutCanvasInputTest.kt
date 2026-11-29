@@ -13,6 +13,8 @@ import com.lqanh.exhibitionboothlayoutdesigner.domain.defaultCatalog
 import com.lqanh.exhibitionboothlayoutdesigner.ui.NewBoothDefaults
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalComposeUiApi::class)
 class LayoutCanvasInputTest {
@@ -66,5 +68,21 @@ class LayoutCanvasInputTest {
             s.event(PointerEventType.Press, 400f, 300f); s.event(PointerEventType.Release, 400f, 300f)
         }
         assertEquals(listOf<Long?>(1L, null), selections)
+    }
+
+    @Test fun dragOnEmptyFloorPansInsteadOfMoving() = com.lqanh.exhibitionboothlayoutdesigner.ui.onEdt {
+        var moved = false
+        var panned = Offset.Zero
+        ImageComposeScene(600, 400, Density(1f)) {
+            LayoutCanvas(booth, types, listOf(table), emptyList(), emptyMap(), null, {}, { _, _, _ -> moved = true },
+                Modifier.fillMaxSize(), onPan = { panned += it })
+        }.use { s ->
+            s.render(0)
+            s.event(PointerEventType.Press, 400f, 300f)
+            for (i in 1..10) s.event(PointerEventType.Move, 400f - 10f * i, 300f - 5f * i)
+            s.event(PointerEventType.Release, 300f, 250f)
+        }
+        assertFalse(moved)
+        assertTrue(panned.x < -50f && panned.y < -20f, "panned by $panned")
     }
 }

@@ -62,6 +62,18 @@ Tip: if you remove tables after they were installed, the checklist warns **"N ex
 - The **Versions** icon lists saved versions, each with a thumbnail and a **Restore** button.
 - Restoring replaces the layout with the saved one, but **setup progress is kept**.
 
+## Editor controls
+
+| Action | Touch / mouse | Keyboard (desktop) |
+|---|---|---|
+| Undo / redo | ↶ ↷ in the top bar | Ctrl+Z / Ctrl+Y (or Ctrl+Shift+Z) |
+| Zoom in / out / fit | + − ⛶ on the board, pinch, Ctrl + mouse wheel | Ctrl+= / Ctrl+− / Ctrl+0 |
+| Pan when zoomed | drag an empty spot of the floor, or scroll | — |
+| Rotate / delete selected | buttons on the floating bar | R / Delete |
+| Clear selection | tap an empty spot | Esc |
+
+Undo covers adding, moving, rotating, deleting items, "Move inside" and restoring a version (last 50 steps, kept while the app is open).
+
 ## Automatic screenshots
 
 Run `.\gradlew.bat :composeApp:desktopTest`. Screenshots of every screen, including both scenarios above, are saved to `composeApp/build/screenshots/`.

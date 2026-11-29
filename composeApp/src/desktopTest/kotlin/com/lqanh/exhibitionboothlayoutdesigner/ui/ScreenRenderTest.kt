@@ -45,6 +45,10 @@ class ScreenRenderTest {
 
     @Test fun editorBlockedWide() = shot("editor-blocked-wide") { editor(blockedItems, selected = 1) }
     @Test fun editorBlockedPhone() = shot("editor-blocked-phone", width = 480, height = 900) { editor(blockedItems) }
+    @Test fun editorUndoAvailable() = shot("editor-undo-redo", width = 480, height = 900) {
+        EditorScreen(state(fixedItems), {}, {}, { _, _ -> }, { _, _, _ -> }, {}, {}, {}, initialSelected = 2,
+            canUndo = true, canRedo = false)
+    }
     @Test fun editorFixedPhone() = shot("editor-fixed-phone", width = 480, height = 900) { editor(fixedItems) }
 
     // Essay scenario 2: 3 tables, 2 installed → add a 4th table

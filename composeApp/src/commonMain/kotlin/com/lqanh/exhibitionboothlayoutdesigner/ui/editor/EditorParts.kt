@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -90,6 +91,9 @@ fun floorUsage(s: BoothUiState): Float {
 fun BoardWithRulers(
     s: BoothUiState, selected: Long?, canvas: @Composable (Modifier) -> Unit,
     modifier: Modifier = Modifier, bottomInset: Dp = 0.dp,
+    zoom: Float = 1f,
+    hScroll: androidx.compose.foundation.ScrollState? = null,
+    vScroll: androidx.compose.foundation.ScrollState? = null,
 ) {
     val booth = s.booth ?: return
     val cols = booth.cols.coerceAtLeast(1)
@@ -109,11 +113,18 @@ fun BoardWithRulers(
         }.padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 10.dp + bottomInset),
         contentAlignment = Alignment.Center,
     ) {
+        val boxW = maxWidth
+        val boxH = maxHeight
         val availW = maxWidth - RulerSize
         val availH = maxHeight - RulerSize
-        val cell: Dp = minOf(availW / cols, availH / rows)
+        val cell: Dp = minOf(availW / cols, availH / rows) * zoom
         val w = cell * cols
         val h = cell * rows
+        val scrollMod = Modifier
+            .then(if (hScroll != null) Modifier.horizontalScroll(hScroll) else Modifier)
+            .then(if (vScroll != null) Modifier.verticalScroll(vScroll) else Modifier)
+        Box(Modifier.fillMaxSize().then(scrollMod)) {
+        Box(Modifier.size(maxOf(boxW, w + RulerSize), maxOf(boxH, h + RulerSize)), contentAlignment = Alignment.Center) {
         Column {
             Row {
                 Spacer(Modifier.size(RulerSize))
@@ -123,6 +134,8 @@ fun BoardWithRulers(
                 Ruler(horizontal = false, length = h, cells = rows, gridCm = booth.gridCm, highlight = sel?.let { it.y to it.h })
                 Box(Modifier.size(w, h)) { canvas(Modifier.fillMaxSize()) }
             }
+        }
+        }
         }
     }
 }
@@ -172,6 +185,7 @@ fun FloatingSelectionBar(
     onRemove: (Long) -> Unit,
     onMoveInside: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     val item = selected?.let { id -> s.items.firstOrNull { it.id == id } }
     val type = item?.let { i -> s.types.firstOrNull { it.id == i.typeId } }
@@ -194,23 +208,23 @@ fun FloatingSelectionBar(
                     Text("${type.widthCm}×${type.depthCm} cm · rotated ${item.rotation}°", color = Color.White.copy(alpha = 0.7f),
                         style = MaterialTheme.typography.labelSmall, maxLines = 1)
                 }
-                if (outside) PillAction(Icons.Default.ZoomOutMap, "Move inside", Palette.Orange) { onMoveInside(item.id) }
-                PillAction(Icons.AutoMirrored.Filled.RotateRight, "Rotate", Color(0xFF4FC3F7)) { onRotate(item.id) }
-                PillAction(Icons.Default.Delete, "Delete", Color(0xFFFF8A80)) { onRemove(item.id) }
+                if (outside) PillAction(Icons.Default.ZoomOutMap, "Move inside", Palette.Orange, compact) { onMoveInside(item.id) }
+                PillAction(Icons.AutoMirrored.Filled.RotateRight, "Rotate", Color(0xFF4FC3F7), compact) { onRotate(item.id) }
+                PillAction(Icons.Default.Delete, "Delete", Color(0xFFFF8A80), compact) { onRemove(item.id) }
             }
         }
     }
 }
 
 @Composable
-private fun PillAction(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) {
+private fun PillAction(icon: ImageVector, label: String, tint: Color, compact: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.background(Color.White.copy(alpha = 0.10f), RoundedCornerShape(50)).clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
-        Text(" $label", color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        Icon(icon, if (compact) label else null, tint = tint, modifier = Modifier.size(18.dp))
+        if (!compact) Text(" $label", color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
     }
 }
 
