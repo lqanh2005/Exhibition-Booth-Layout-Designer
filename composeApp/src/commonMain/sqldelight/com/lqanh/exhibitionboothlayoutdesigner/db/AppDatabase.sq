@@ -1,0 +1,121 @@
+﻿CREATE TABLE booth (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    widthCm INTEGER NOT NULL,
+    depthCm INTEGER NOT NULL,
+    gridCm INTEGER NOT NULL,
+    entranceSide TEXT NOT NULL,
+    entranceOffset INTEGER NOT NULL,
+    entranceWidth INTEGER NOT NULL,
+    clearDepth INTEGER NOT NULL
+);
+
+CREATE TABLE equipment_type (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    boothId INTEGER NOT NULL REFERENCES booth(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    category TEXT NOT NULL,
+    widthCm INTEGER NOT NULL,
+    depthCm INTEGER NOT NULL,
+    availableQty INTEGER NOT NULL
+);
+
+CREATE TABLE placed_item (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    boothId INTEGER NOT NULL REFERENCES booth(id) ON DELETE CASCADE,
+    typeId INTEGER NOT NULL REFERENCES equipment_type(id) ON DELETE CASCADE,
+    x INTEGER NOT NULL,
+    y INTEGER NOT NULL,
+    rotation INTEGER NOT NULL
+);
+
+CREATE TABLE install_progress (
+    boothId INTEGER NOT NULL REFERENCES booth(id) ON DELETE CASCADE,
+    typeId INTEGER NOT NULL REFERENCES equipment_type(id) ON DELETE CASCADE,
+    installedQty INTEGER NOT NULL,
+    PRIMARY KEY (boothId, typeId)
+);
+
+CREATE TABLE layout_version (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    boothId INTEGER NOT NULL REFERENCES booth(id) ON DELETE CASCADE,
+    label TEXT NOT NULL,
+    createdAt INTEGER NOT NULL,
+    snapshot TEXT NOT NULL
+);
+
+-- booth
+selectBooths:
+SELECT * FROM booth ORDER BY id;
+
+selectBooth:
+SELECT * FROM booth WHERE id = ?;
+
+insertBooth:
+INSERT INTO booth(name, widthCm, depthCm, gridCm, entranceSide, entranceOffset, entranceWidth, clearDepth)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+updateBooth:
+UPDATE booth SET name = ?, widthCm = ?, depthCm = ?, gridCm = ?, entranceSide = ?,
+    entranceOffset = ?, entranceWidth = ?, clearDepth = ?
+WHERE id = ?;
+
+deleteBooth:
+DELETE FROM booth WHERE id = ?;
+
+lastInsertId:
+SELECT last_insert_rowid();
+
+-- equipment_type
+selectTypes:
+SELECT * FROM equipment_type WHERE boothId = ? ORDER BY id;
+
+insertType:
+INSERT INTO equipment_type(boothId, name, category, widthCm, depthCm, availableQty)
+VALUES (?, ?, ?, ?, ?, ?);
+
+updateType:
+UPDATE equipment_type SET name = ?, category = ?, widthCm = ?, depthCm = ?, availableQty = ?
+WHERE id = ?;
+
+deleteType:
+DELETE FROM equipment_type WHERE id = ?;
+
+-- placed_item
+selectItems:
+SELECT * FROM placed_item WHERE boothId = ? ORDER BY id;
+
+insertItem:
+INSERT INTO placed_item(boothId, typeId, x, y, rotation) VALUES (?, ?, ?, ?, ?);
+
+moveItem:
+UPDATE placed_item SET x = ?, y = ? WHERE id = ?;
+
+setRotation:
+UPDATE placed_item SET rotation = ? WHERE id = ?;
+
+selectItem:
+SELECT * FROM placed_item WHERE id = ?;
+
+deleteItem:
+DELETE FROM placed_item WHERE id = ?;
+
+deleteItemsOfBooth:
+DELETE FROM placed_item WHERE boothId = ?;
+
+-- install_progress
+selectInstalled:
+SELECT typeId, installedQty FROM install_progress WHERE boothId = ?;
+
+upsertInstalled:
+INSERT OR REPLACE INTO install_progress(boothId, typeId, installedQty) VALUES (?, ?, ?);
+
+-- layout_version
+selectVersions:
+SELECT * FROM layout_version WHERE boothId = ? ORDER BY createdAt DESC, id DESC;
+
+selectVersion:
+SELECT * FROM layout_version WHERE id = ?;
+
+insertVersion:
+INSERT INTO layout_version(boothId, label, createdAt, snapshot) VALUES (?, ?, ?, ?);
