@@ -1,5 +1,8 @@
 package com.lqanh.exhibitionboothlayoutdesigner.ui.editor
 
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -153,6 +156,29 @@ fun LayoutCanvas(
                     (r.y + r.h) * cell - layout.size.height - cell * 0.14f,
                 ))
             }
+        }
+
+        // selection: corner handles and a size tag, like a design tool
+        if (drag == null) rects.firstOrNull { it.first.id == selectedId }?.let { (item, r) ->
+            val type = byId.getValue(item.typeId)
+            val l = r.x * cell; val t = r.y * cell; val rr = (r.x + r.w) * cell; val b = (r.y + r.h) * cell
+            val hs = (cell * 0.16f).coerceIn(6f, 11f)
+            listOf(Offset(l, t), Offset(rr, t), Offset(l, b), Offset(rr, b)).forEach { c ->
+                drawRect(Color.White, c - Offset(hs / 2, hs / 2), Size(hs, hs))
+                drawRect(primary, c - Offset(hs / 2, hs / 2), Size(hs, hs), style = Stroke(2f))
+            }
+            val rot = item.rotation == 90 || item.rotation == 270
+            val tag = measurer.measure(
+                "${if (rot) type.depthCm else type.widthCm}×${if (rot) type.widthCm else type.depthCm} cm",
+                TextStyle(color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold),
+            )
+            val pad = 5f
+            val tw = tag.size.width + 2 * pad
+            val th = tag.size.height + 2 * pad
+            val tx = ((l + rr) / 2 - tw / 2).coerceIn(0f, size.width - tw)
+            val ty = if (t - th - 6f >= 0f) t - th - 6f else (b + 6f).coerceAtMost(size.height - th)
+            drawRoundRect(primary, Offset(tx, ty), Size(tw, th), CornerRadius(th / 2))
+            drawText(tag, topLeft = Offset(tx + pad, ty + pad))
         }
 
         drag?.let { d ->

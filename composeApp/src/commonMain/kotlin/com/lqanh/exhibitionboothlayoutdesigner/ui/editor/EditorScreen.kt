@@ -80,6 +80,7 @@ import com.lqanh.exhibitionboothlayoutdesigner.ui.TintChip
 import com.lqanh.exhibitionboothlayoutdesigner.ui.label
 import com.lqanh.exhibitionboothlayoutdesigner.ui.color
 import androidx.compose.material.icons.filled.GridOn
+import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.MeetingRoom
 import com.lqanh.exhibitionboothlayoutdesigner.ui.ErrorRed
 import com.lqanh.exhibitionboothlayoutdesigner.ui.Palette
@@ -132,7 +133,7 @@ fun EditorScreen(
                 }
             }
         },
-        bottomBar = { StockBar(s, onAdd = { typeId -> onAdd(typeId) { selected = it } }) },
+        bottomBar = { LibraryBar(s, onAdd = { typeId -> onAdd(typeId) { selected = it } }) },
     ) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
             val wide = maxWidth >= 840.dp
@@ -150,26 +151,37 @@ fun EditorScreen(
                             else TintChip(count(s.issues.size, "issue"), ErrorRed, Icons.Default.Warning)
                             TintChip("${booth.cols}×${booth.rows} cells", Palette.Primary, Icons.Default.GridOn)
                             TintChip(count(s.items.size, "item"), Palette.Teal, Icons.Default.Inventory2)
-                            TintChip("Entrance: ${booth.entranceSide.label().lowercase()} side", Palette.Purple, Icons.Default.MeetingRoom)
+                            TintChip("${(floorUsage(s) * 100).toInt()}% floor used", Palette.Orange, Icons.Default.PieChart)
+                            TintChip("Entrance: ${booth.entranceSide.label().lowercase()}", Palette.Purple, Icons.Default.MeetingRoom)
                         }
-                        Box(Modifier.weight(1f).fillMaxWidth()
-                            .background(Brush.verticalGradient(listOf(Color(0xFFEFF4FB), Color(0xFFE6EEF8))), RoundedCornerShape(16.dp))
-                            .padding(10.dp), contentAlignment = Alignment.Center) {
-                            LayoutCanvas(
-                                booth, s.types, s.items, s.issues, s.labels, selected,
-                                onSelect = { selected = it }, onMove = onMove,
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            BoardWithRulers(
+                                s, selected,
+                                canvas = { m ->
+                                    LayoutCanvas(
+                                        booth, s.types, s.items, s.issues, s.labels, selected,
+                                        onSelect = { selected = it }, onMove = onMove, modifier = m,
+                                    )
+                                },
+                                modifier = Modifier.fillMaxSize(), bottomInset = 58.dp,
                             )
+                            FloatingSelectionBar(s, selected, onRotate, onRemove, onMoveInside,
+                                Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp, start = 10.dp, end = 10.dp))
                         }
-                        HorizontalDivider(Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                        SelectionBar(s, selected, onRotate, onRemove, onMoveInside)
                     }
                 }
             }
             if (wide) {
                 Row(Modifier.fillMaxSize()) {
                     board(Modifier.weight(1f).fillMaxHeight())
-                    IssuePanel(s.issues, alwaysOpen = true, onPick = { selected = it },
-                        modifier = Modifier.width(320.dp).fillMaxHeight().padding(top = 12.dp, end = 12.dp, bottom = 12.dp))
+                    Column(Modifier.width(330.dp).fillMaxHeight().padding(top = 12.dp, end = 12.dp, bottom = 12.dp)
+                        .verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            elevation = CardDefaults.cardElevation(3.dp)) {
+                            LayoutStatsCard(s, Modifier.padding(12.dp))
+                        }
+                        IssuePanel(s.issues, alwaysOpen = true, onPick = { selected = it }, modifier = Modifier.fillMaxWidth())
+                    }
                 }
             } else {
                 Column(Modifier.fillMaxSize()) {
@@ -186,92 +198,7 @@ fun EditorScreen(
     }
 }
 
-@Composable
-private fun SelectionBar(
-    s: BoothUiState,
-    selected: Long?,
-    onRotate: (Long) -> Unit,
-    onRemove: (Long) -> Unit,
-    onMoveInside: (Long) -> Unit,
-) {
-    val item = selected?.let { id -> s.items.firstOrNull { it.id == id } }
-    val type = item?.let { i -> s.types.firstOrNull { it.id == i.typeId } }
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(top = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        if (item == null || type == null) {
-            Icon(Icons.Default.TouchApp, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-            Text("Pick equipment below to add · tap to select · drag to move",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else {
-            val outside = s.issues.any { it.type == IssueType.OUT_OF_BOUNDS && item.id in it.itemIds }
-            CategoryBadge(type.category, size = 32.dp)
-            Column(Modifier.weight(1f)) {
-                Text(s.labels[item.id] ?: type.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Text("${type.widthCm}×${type.depthCm} cm · rotated ${item.rotation}°", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (outside) {
-                FilledTonalButton(onClick = { onMoveInside(item.id) }) {
-                    Icon(Icons.Default.ZoomOutMap, null, Modifier.size(18.dp)); Text(" Move inside")
-                }
-            }
-            FilledTonalButton(onClick = { onRotate(item.id) }) {
-                Icon(Icons.AutoMirrored.Filled.RotateRight, null, Modifier.size(18.dp)); Text(" Rotate")
-            }
-            OutlinedButton(onClick = { onRemove(item.id) }, border = BorderStroke(1.dp, ErrorRed.copy(alpha = 0.5f))) {
-                Icon(Icons.Default.Delete, null, Modifier.size(18.dp), tint = ErrorRed); Text(" Delete", color = ErrorRed)
-            }
-        }
-    }
-}
 
-@Composable
-private fun StockBar(s: BoothUiState, onAdd: (Long) -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 12.dp,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(Icons.Default.Inventory2, Palette.Orange, size = 24.dp)
-                Text("Tap to add equipment", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.weight(1f))
-                Text("left / available", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                s.types.forEach { t ->
-                    val left = s.stock[t.id] ?: t.availableQty
-                    val over = left < 0
-                    val out = left == 0
-                    val c = t.category.color()
-                    Surface(
-                        onClick = { onAdd(t.id) },
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (over) Palette.ErrorBg else c.copy(alpha = 0.10f),
-                        border = BorderStroke(1.dp, if (over) ErrorRed else c.copy(alpha = 0.45f)),
-                    ) {
-                        Row(Modifier.padding(start = 6.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            CategoryBadge(t.category, size = 30.dp)
-                            Text(t.name, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelLarge,
-                                color = if (out) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                                fontWeight = FontWeight.SemiBold, maxLines = 1)
-                            Box(Modifier.padding(start = 8.dp)
-                                .background(if (over) ErrorRed else if (out) Palette.Muted.copy(alpha = 0.5f) else c, RoundedCornerShape(50))
-                                .padding(horizontal = 8.dp, vertical = 2.dp)) {
-                                Text("$left/${t.availableQty}", color = Color.White, style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold, maxLines = 1)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
 
 private fun IssueType.tint(): Color = when (this) {
     IssueType.OVERLAP -> Palette.Orange
