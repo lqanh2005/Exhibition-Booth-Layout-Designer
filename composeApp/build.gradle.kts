@@ -57,6 +57,8 @@ kotlin {
         }
         desktopTest.dependencies {
             implementation(libs.sqldelight.sqlite)
+            @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
+            implementation(compose.uiTest)
         }
         iosMain.dependencies {
             implementation(libs.sqldelight.native)

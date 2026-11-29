@@ -1,0 +1,131 @@
+package com.lqanh.exhibitionboothlayoutdesigner
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.graphics.toAwtImage
+import com.lqanh.exhibitionboothlayoutdesigner.data.BoothRepository
+import com.lqanh.exhibitionboothlayoutdesigner.data.DriverFactory
+import com.lqanh.exhibitionboothlayoutdesigner.db.AppDatabase
+import com.lqanh.exhibitionboothlayoutdesigner.domain.Category
+import com.lqanh.exhibitionboothlayoutdesigner.ui.Screenshots
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import java.nio.file.Files
+import javax.imageio.ImageIO
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlin.test.assertEquals
+
+/** Spec §9 acceptance criteria driven through the real App UI (desktop). */
+@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
+class AcceptanceTest {
+
+    private fun SemanticsNodeInteraction.save(name: String) =
+        ImageIO.write(captureToImage().toAwtImage(), "png", File(Screenshots.dir, "$name.png"))
+
+    // Lifecycle/navigation require "main thread"; the UI test thread is not Swing's EDT.
+    @BeforeTest fun mainDispatcher() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    @AfterTest fun resetMainDispatcher() = Dispatchers.resetMain()
+
+    @Test fun essayScenarios() = runComposeUiTest {
+        val repo = Screenshots.memoryRepo()
+        val owner = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+        }
+        setContent { CompositionLocalProvider(LocalLifecycleOwner provides owner) { App(repo) } }
+
+        // Create booth 6m × 4m, grid 50cm, entrance bottom (defaults) via the UI
+        onNodeWithText("Thêm gian hàng", useUnmergedTree = true).performClick()
+        onNodeWithText("Lưu", useUnmergedTree = true).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Thêm vật thể · còn lại / có sẵn", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        val boothId = runBlocking { repo.booths().first().single().id }
+        val tableId = runBlocking { repo.types(boothId).first().first { it.category == Category.TABLE }.id }
+
+        // ---- Scenario 1: blocked entrance → fix → checklist ----
+        onNodeWithText("Bàn 4/4", useUnmergedTree = true).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Bàn 3/4", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        val table1 = runBlocking { repo.items(boothId).first().single().id }
+        runBlocking { repo.moveItem(table1, 5, 6) } // drop the table onto the entrance (drag is covered by LayoutCanvasInputTest)
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("• Bàn #1 chắn lối vào", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("⚠ 1 lỗi", useUnmergedTree = true).assertExistsCompat()
+        onRoot().save("acceptance-1a-blocked")
+
+        runBlocking { repo.moveItem(table1, 0, 0) }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("✓ Layout hợp lệ", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        onRoot().save("acceptance-1b-fixed")
+
+        onNodeWithText("Bàn 3/4", useUnmergedTree = true).performClick()
+        onNodeWithText("Bàn 2/4", useUnmergedTree = true).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Bàn 1/4", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithContentDescription("Checklist", useUnmergedTree = true).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Checklist lắp đặt", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Tổng tiến độ: 0 / 3 vật thể", useUnmergedTree = true).assertExistsCompat()
+
+        // ---- Scenario 2: install 2 tables, then add a 4th table ----
+        onNodeWithContentDescription("Thêm", useUnmergedTree = true).performClick()
+        onNodeWithContentDescription("Thêm", useUnmergedTree = true).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Tổng tiến độ: 2 / 3 vật thể", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        onRoot().save("acceptance-2a-checklist-3-tables")
+
+        onNodeWithContentDescription("Quay lại", useUnmergedTree = true).performClick()
+        onNodeWithText("Bàn 1/4", useUnmergedTree = true).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Bàn 0/4", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithContentDescription("Checklist", useUnmergedTree = true).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Tổng tiến độ: 2 / 4 vật thể", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        onRoot().save("acceptance-2b-checklist-4-tables")
+
+        val row = runBlocking {
+            val items = repo.items(boothId).first()
+            val installed = repo.installed(boothId).first()
+            com.lqanh.exhibitionboothlayoutdesigner.domain.buildChecklist(repo.types(boothId).first(), items, installed).single()
+        }
+        assertEquals(Triple(4, 2, 2), Triple(row.required, row.installed, row.remaining))
+        assertEquals(tableId, row.typeId)
+    }
+
+    @Test fun dataSurvivesRestart() {
+        val home = Files.createTempDirectory("booth-home").toFile()
+        val old = System.getProperty("user.home")
+        System.setProperty("user.home", home.absolutePath)
+        try {
+            runBlocking {
+                val first = BoothRepository(AppDatabase(DriverFactory().create()))
+                val b = first.createBooth(com.lqanh.exhibitionboothlayoutdesigner.ui.NewBoothDefaults)
+                val t = first.types(b).first().first().id
+                first.addItem(b, t, 0, 0)
+                first.setInstalled(b, t, 1)
+                first.saveVersion(b, "V1", 1L)
+
+                val second = BoothRepository(AppDatabase(DriverFactory().create())) // "restart": new driver on same file
+                assertEquals(1, second.booths().first().size)
+                assertEquals(1, second.items(b).first().size)
+                assertEquals(1, second.installed(b).first()[t])
+                assertEquals("V1", second.versions(b).first().single().label)
+            }
+        } finally {
+            System.setProperty("user.home", old)
+            home.deleteRecursively()
+        }
+    }
+
+    private fun SemanticsNodeInteraction.assertExistsCompat() = fetchSemanticsNode()
+}
