@@ -59,7 +59,7 @@ Tip: if you remove tables after they were installed, the checklist warns **"N ex
 ### Layout versions
 
 - Use **⋮ → Save version** to save the current layout.
-- The **Versions** icon lists saved versions, each with a thumbnail and a **Restore** button.
+- **⋮ → Versions** lists saved versions, each with a thumbnail and a **Restore** button.
 - Restoring replaces the layout with the saved one, but **setup progress is kept**.
 
 ## Editor controls
