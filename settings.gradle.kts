@@ -20,4 +20,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Exhibition Booth Layout Designer"
-include(":app")
+include(":composeApp")
