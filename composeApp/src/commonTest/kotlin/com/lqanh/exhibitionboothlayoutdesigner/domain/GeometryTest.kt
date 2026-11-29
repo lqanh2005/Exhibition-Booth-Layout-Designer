@@ -10,7 +10,7 @@ val B = Booth(
     entranceSide = EntranceSide.BOTTOM, entranceOffset = 5, entranceWidth = 2, clearDepth = 2,
 )
 
-/** Default catalog with ids 1..5: 1 Bàn, 2 Ghế, 3 Bảng, 4 Màn hình, 5 Quầy. */
+/** Default catalog with ids 1..5: 1 Table, 2 Chair, 3 Display board, 4 Screen, 5 Counter. */
 fun catalog(boothId: Long = 1): List<EquipmentType> =
     defaultCatalog(boothId).mapIndexed { i, t -> t.copy(id = (i + 1).toLong()) }
 

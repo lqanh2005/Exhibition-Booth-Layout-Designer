@@ -60,7 +60,7 @@ fun ChecklistScreen(
 
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
-        topBar = { BackTopBar("Checklist lắp đặt", onBack, subtitle = "Tự cập nhật theo layout hiện tại") },
+        topBar = { BackTopBar("Setup checklist", onBack, subtitle = "Updates automatically with the layout") },
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding).keyboardPadding(),
@@ -74,7 +74,7 @@ fun ChecklistScreen(
                 ) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Warning, null, tint = ErrorRed, modifier = Modifier.size(20.dp))
-                        Text("Layout đang có ${issues.size} lỗi — kiểm tra trước khi lắp", Modifier.padding(start = 10.dp),
+                        Text("Layout has ${count(issues.size, "issue")} — check before installing", Modifier.padding(start = 10.dp),
                             color = ErrorRed, fontWeight = FontWeight.SemiBold)
                     }
                 }
@@ -87,34 +87,34 @@ fun ChecklistScreen(
                         ProgressRing(if (required == 0) 0f else done.toFloat() / required, size = 104.dp) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("$pct%", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                                Text("hoàn thành", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelSmall)
+                                Text("done", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelSmall)
                             }
                         }
                         Column(Modifier.weight(1f).padding(start = 18.dp)) {
-                            Text("Tổng tiến độ lắp đặt", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelLarge)
-                            Text("$done / $required thiết bị", color = Color.White, style = MaterialTheme.typography.titleLarge,
+                            Text("Overall setup progress", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelLarge)
+                            Text("$done / $required items", color = Color.White, style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold)
                             Text(
                                 when {
-                                    surplus > 0 -> "Có $surplus thiết bị dư cần tháo"
-                                    finished -> "Đã lắp đủ theo layout"
-                                    else -> "Còn ${required - done} thiết bị chưa lắp"
+                                    surplus > 0 -> "${count(surplus, "extra item")} to remove"
+                                    finished -> "Everything is installed"
+                                    else -> "${count(required - done, "item")} still to install"
                                 },
                                 color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.bodySmall,
                             )
                         }
                     }
                     Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        HeroStat("$required", "Cần lắp", Modifier.weight(1f))
-                        HeroStat("$done", "Đã lắp", Modifier.weight(1f))
-                        HeroStat("${required - done}", "Còn lại", Modifier.weight(1f))
-                        HeroStat("${rows.size}", "Loại", Modifier.weight(1f))
+                        HeroStat("$required", "Needed", Modifier.weight(1f))
+                        HeroStat("$done", "Installed", Modifier.weight(1f))
+                        HeroStat("${required - done}", "Left", Modifier.weight(1f))
+                        HeroStat("${rows.size}", "Types", Modifier.weight(1f))
                     }
                 }
             }
             if (rows.isEmpty()) item {
-                EmptyState(Icons.Default.Checklist, "Checklist trống",
-                    "Layout chưa có thiết bị nào. Thêm thiết bị trong trình chỉnh layout để tạo checklist.")
+                EmptyState(Icons.Default.Checklist, "Checklist is empty",
+                    "The layout has no equipment yet. Add items in the layout editor to build the checklist.")
             }
             items(rows, key = { it.typeId }) { row -> ChecklistCard(row, onSetInstalled) }
         }
@@ -152,11 +152,11 @@ private fun ChecklistCard(row: ChecklistRow, onSetInstalled: (Long, Int) -> Unit
                 CategoryBadge(row.category, size = 36.dp)
                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
                     Text(row.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text("${minOf(row.installed, row.required)} / ${row.required} đã lắp", style = MaterialTheme.typography.labelSmall,
+                    Text("${minOf(row.installed, row.required)} / ${row.required} installed", style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (complete) TintChip("Đã đủ", Palette.Ok, Icons.Default.CheckCircle)
-                else if (row.surplus > 0) TintChip("Dư ${row.surplus}", ErrorRed, Icons.Default.Warning)
+                if (complete) TintChip("Complete", Palette.Ok, Icons.Default.CheckCircle)
+                else if (row.surplus > 0) TintChip("Extra ${row.surplus}", ErrorRed, Icons.Default.Warning)
             }
             Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
             SlimBar(
@@ -164,12 +164,12 @@ private fun ChecklistCard(row: ChecklistRow, onSetInstalled: (Long, Int) -> Unit
                 if (complete) Palette.Ok else c, Modifier.padding(top = 12.dp),
             )
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                TintStat("Cần", row.required.toString(), Palette.Primary, Modifier.weight(1f))
+                TintStat("Required", row.required.toString(), Palette.Primary, Modifier.weight(1f))
                 Column(Modifier.weight(1.7f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Đã lắp", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Installed", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         FilledTonalIconButton(onClick = { onSetInstalled(row.typeId, row.installed - 1) }, enabled = row.installed > 0) {
-                            Icon(Icons.Default.Remove, "Bớt")
+                            Icon(Icons.Default.Remove, "Decrease")
                         }
                         OutlinedTextField(
                             value = text,
@@ -185,11 +185,11 @@ private fun ChecklistCard(row: ChecklistRow, onSetInstalled: (Long, Int) -> Unit
                             modifier = Modifier.width(76.dp).padding(horizontal = 4.dp).onFocusChanged { focused = it.isFocused },
                         )
                         FilledTonalIconButton(onClick = { onSetInstalled(row.typeId, row.installed + 1) }) {
-                            Icon(Icons.Default.Add, "Thêm")
+                            Icon(Icons.Default.Add, "Increase")
                         }
                     }
                 }
-                TintStat("Còn lại", row.remaining.toString(), if (row.remaining == 0) Palette.Ok else Palette.Orange, Modifier.weight(1f))
+                TintStat("Remaining", row.remaining.toString(), if (row.remaining == 0) Palette.Ok else Palette.Orange, Modifier.weight(1f))
             }
             if (row.surplus > 0) {
                 Row(
@@ -197,7 +197,7 @@ private fun ChecklistCard(row: ChecklistRow, onSetInstalled: (Long, Int) -> Unit
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Icons.Default.Warning, null, tint = ErrorRed, modifier = Modifier.size(18.dp))
-                    Text("Dư ${row.surplus} — cần tháo", Modifier.padding(start = 6.dp), color = ErrorRed, fontWeight = FontWeight.Bold)
+                    Text("${row.surplus} extra — remove", Modifier.padding(start = 6.dp), color = ErrorRed, fontWeight = FontWeight.Bold)
                 }
             }
             }

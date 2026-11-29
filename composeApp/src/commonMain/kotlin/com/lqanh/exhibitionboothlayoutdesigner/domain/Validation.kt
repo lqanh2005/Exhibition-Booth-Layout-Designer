@@ -31,23 +31,23 @@ fun validate(b: Booth, types: List<EquipmentType>, items: List<PlacedItem>): Lis
         val a = known[i]; val c = known[j]
         if (rects.getValue(a.id).intersects(rects.getValue(c.id))) {
             issues += Issue(IssueType.OVERLAP, setOf(a.id, c.id),
-                message = "${labels[a.id]} chồng lên ${labels[c.id]}")
+                message = "${labels[a.id]} overlaps ${labels[c.id]}")
         }
     }
     for (it in known) {
         val r = rects.getValue(it.id)
         if (r.intersects(zone)) {
-            issues += Issue(IssueType.BLOCKED_ENTRANCE, setOf(it.id), zone, "${labels[it.id]} chắn lối vào")
+            issues += Issue(IssueType.BLOCKED_ENTRANCE, setOf(it.id), zone, "${labels[it.id]} blocks the entrance")
         }
         if (!r.inside(b.cols, b.rows)) {
-            issues += Issue(IssueType.OUT_OF_BOUNDS, setOf(it.id), message = "${labels[it.id]} nằm ngoài gian hàng")
+            issues += Issue(IssueType.OUT_OF_BOUNDS, setOf(it.id), message = "${labels[it.id]} is outside the booth")
         }
     }
     for (type in types) {
         val placed = known.filter { it.typeId == type.id }
         if (placed.size > type.availableQty) {
             issues += Issue(IssueType.OVER_STOCK, placed.drop(maxOf(type.availableQty, 0)).map { it.id }.toSet(),
-                message = "${type.name}: đặt ${placed.size}, chỉ có ${type.availableQty}")
+                message = "${type.name}: ${placed.size} placed, only ${type.availableQty} available")
         }
     }
     return issues

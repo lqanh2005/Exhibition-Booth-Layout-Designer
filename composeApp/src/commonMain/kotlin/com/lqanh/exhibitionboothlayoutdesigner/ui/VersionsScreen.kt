@@ -60,18 +60,18 @@ fun VersionsScreen(
 
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
-        topBar = { BackTopBar("Phiên bản layout", onBack, subtitle = "${versions.size} bản đã lưu") },
+        topBar = { BackTopBar("Layout versions", onBack, subtitle = "${versions.size} saved") },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { showSave = true }, icon = { Icon(Icons.Default.Save, null) }, text = { Text("Lưu phiên bản") },
+                onClick = { showSave = true }, icon = { Icon(Icons.Default.Save, null) }, text = { Text("Save version") },
                 containerColor = MaterialTheme.colorScheme.primary, contentColor = Color.White,
             )
         },
     ) { padding ->
         if (versions.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                EmptyState(Icons.Default.History, "Chưa có phiên bản nào",
-                    "Bấm \"Lưu phiên bản\" để lưu lại layout hiện tại trước khi thay đổi lớn.")
+                EmptyState(Icons.Default.History, "No versions yet",
+                    "Tap \"Save version\" to keep the current layout before big changes.")
             }
         } else {
             LazyColumn(
@@ -87,9 +87,9 @@ fun VersionsScreen(
                                 Icon(Icons.Default.History, null, tint = Color.White, modifier = Modifier.size(30.dp))
                             }
                             Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                                Text("${versions.size} phiên bản đã lưu", color = Color.White, style = MaterialTheme.typography.titleLarge,
+                                Text("${versions.size} saved versions", color = Color.White, style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold)
-                                Text("Gần nhất: ${formatTime(versions.first().createdAt)}", color = Color.White.copy(alpha = 0.88f),
+                                Text("Latest: ${formatTime(versions.first().createdAt)}", color = Color.White.copy(alpha = 0.88f),
                                     style = MaterialTheme.typography.bodySmall)
                             }
                         }
@@ -122,11 +122,11 @@ fun VersionsScreen(
                                 Text(formatTime(v.createdAt), style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    TintChip("${v.snapshot.items.size} thiết bị", dot)
-                                    if (index == 0) TintChip("Mới nhất", Palette.Ok)
+                                    TintChip(count(v.snapshot.items.size, "item"), dot)
+                                    if (index == 0) TintChip("Latest", Palette.Ok)
                                 }
                                 FilledTonalButton(onClick = { restoring = v }, Modifier.padding(top = 6.dp)) {
-                                    Icon(Icons.Default.Restore, null, Modifier.size(18.dp)); Text(" Khôi phục")
+                                    Icon(Icons.Default.Restore, null, Modifier.size(18.dp)); Text(" Restore")
                                 }
                             }
                         }
@@ -143,10 +143,10 @@ fun VersionsScreen(
         AlertDialog(
             onDismissRequest = { restoring = null },
             icon = { Icon(Icons.Default.Restore, null) },
-            title = { Text("Khôi phục \"${v.label}\"?") },
-            text = { Text("Layout hiện tại sẽ bị thay thế. Tiến độ lắp đặt được giữ nguyên.") },
-            confirmButton = { TextButton(onClick = { onRestore(v.id); restoring = null }) { Text("Khôi phục") } },
-            dismissButton = { TextButton(onClick = { restoring = null }) { Text("Huỷ") } },
+            title = { Text("Restore \"${v.label}\"?") },
+            text = { Text("The current layout will be replaced. Setup progress is kept.") },
+            confirmButton = { TextButton(onClick = { onRestore(v.id); restoring = null }) { Text("Restore") } },
+            dismissButton = { TextButton(onClick = { restoring = null }) { Text("Cancel") } },
         )
     }
 }

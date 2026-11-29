@@ -63,43 +63,43 @@ class AcceptanceTest {
         setContent { CompositionLocalProvider(LocalLifecycleOwner provides owner) { App(repo) } }
 
         // Create booth 6m × 4m, grid 50cm, entrance bottom (defaults) via the UI
-        onNodeWithText("Thêm gian hàng", useUnmergedTree = true).performClick()
-        onNodeWithText("Tạo gian hàng", useUnmergedTree = true).performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Thêm thiết bị", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Add booth", useUnmergedTree = true).performClick()
+        onNodeWithText("Create booth", useUnmergedTree = true).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Tap to add equipment", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         val boothId = runBlocking { repo.booths().first().single().id }
         val tableId = runBlocking { repo.types(boothId).first().first { it.category == Category.TABLE }.id }
 
         // ---- Scenario 1: blocked entrance → fix → checklist ----
-        onNodeWithText("Bàn 4/4", useUnmergedTree = true).performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Bàn 3/4", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Table 4/4", useUnmergedTree = true).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Table 3/4", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         val table1 = runBlocking { repo.items(boothId).first().single().id }
         runBlocking { repo.moveItem(table1, 5, 6) } // drop the table onto the entrance (drag is covered by LayoutCanvasInputTest)
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Bàn #1 chắn lối vào", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText("1 lỗi cần sửa", useUnmergedTree = true).assertExistsCompat()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Table #1 blocks the entrance", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("1 issue to fix", useUnmergedTree = true).assertExistsCompat()
         onRoot().save("acceptance-1a-blocked")
 
         runBlocking { repo.moveItem(table1, 0, 0) }
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Layout hợp lệ", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Layout is valid", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         onRoot().save("acceptance-1b-fixed")
 
-        onNodeWithText("Bàn 3/4", useUnmergedTree = true).performClick()
-        onNodeWithText("Bàn 2/4", useUnmergedTree = true).performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Bàn 1/4", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Table 3/4", useUnmergedTree = true).performClick()
+        onNodeWithText("Table 2/4", useUnmergedTree = true).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Table 1/4", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithContentDescription("Checklist", useUnmergedTree = true).performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Checklist lắp đặt", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText("0 / 3 thiết bị đã lắp", useUnmergedTree = true).assertExistsCompat()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Setup checklist", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("0 / 3 items", useUnmergedTree = true).assertExistsCompat()
 
         // ---- Scenario 2: install 2 tables, then add a 4th table ----
-        onNodeWithContentDescription("Thêm", useUnmergedTree = true).performClick()
-        onNodeWithContentDescription("Thêm", useUnmergedTree = true).performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("2 / 3 thiết bị đã lắp", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithContentDescription("Increase", useUnmergedTree = true).performClick()
+        onNodeWithContentDescription("Increase", useUnmergedTree = true).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("2 / 3 items", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         onRoot().save("acceptance-2a-checklist-3-tables")
 
-        onNodeWithContentDescription("Quay lại", useUnmergedTree = true).performClick()
-        onNodeWithText("Bàn 1/4", useUnmergedTree = true).performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Bàn 0/4", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithContentDescription("Back", useUnmergedTree = true).performClick()
+        onNodeWithText("Table 1/4", useUnmergedTree = true).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Table 0/4", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithContentDescription("Checklist", useUnmergedTree = true).performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("2 / 4 thiết bị đã lắp", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("2 / 4 items", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         onRoot().save("acceptance-2b-checklist-4-tables")
 
         val row = runBlocking {

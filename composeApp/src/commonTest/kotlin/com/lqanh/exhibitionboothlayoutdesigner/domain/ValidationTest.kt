@@ -19,7 +19,7 @@ class ValidationTest {
         assertEquals(1, issues.size)
         assertEquals(IssueType.OVERLAP, issues[0].type)
         assertEquals(setOf(1L, 2L), issues[0].itemIds)
-        assertEquals("Bàn #1 chồng lên Ghế #1", issues[0].message)
+        assertEquals("Table #1 overlaps Chair #1", issues[0].message)
     }
 
     @Test fun blockedEntrance() {
@@ -29,7 +29,7 @@ class ValidationTest {
         assertEquals(IssueType.BLOCKED_ENTRANCE, i.type)
         assertEquals(setOf(1L), i.itemIds)
         assertEquals(Rect(5, 6, 2, 2), i.area)
-        assertEquals("Bàn #1 chắn lối vào", i.message)
+        assertEquals("Table #1 blocks the entrance", i.message)
     }
 
     @Test fun outOfBounds() {
@@ -50,7 +50,7 @@ class ValidationTest {
         val issues = validate(B, types, listOf(item(3, 4, 0, 0), item(7, 4, 0, 4)))
         val over = issues.single { it.type == IssueType.OVER_STOCK }
         assertEquals(setOf(7L), over.itemIds)
-        assertEquals("Màn hình: đặt 2, chỉ có 1", over.message)
+        assertEquals("Screen: 2 placed, only 1 available", over.message)
     }
 
     @Test fun reducingStockFlags() {

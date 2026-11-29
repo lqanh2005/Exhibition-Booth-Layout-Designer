@@ -81,7 +81,7 @@ fun DrawScope.drawEntrance(zone: Rect, cell: Float, blocked: Boolean, measurer: 
     drawRect(tint, topLeft, size, style = Stroke(if (blocked) 3f else 1.5f,
         pathEffect = if (blocked) null else PathEffect.dashPathEffect(floatArrayOf(8f, 6f))))
     if (measurer != null && size.width > 40f && size.height > 18f) {
-        val text = measurer.measure("LỐI VÀO", TextStyle(color = tint, fontSize = (cell * 0.22f).coerceIn(8f, 13f).sp,
+        val text = measurer.measure("ENTRANCE", TextStyle(color = tint, fontSize = (cell * 0.22f).coerceIn(8f, 13f).sp,
             fontWeight = FontWeight.Bold, letterSpacing = 1.sp))
         if (text.size.width < size.width) {
             drawText(text, topLeft = Offset(topLeft.x + (size.width - text.size.width) / 2,

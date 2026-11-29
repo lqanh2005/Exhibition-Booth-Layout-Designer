@@ -85,6 +85,7 @@ import com.lqanh.exhibitionboothlayoutdesigner.ui.ErrorRed
 import com.lqanh.exhibitionboothlayoutdesigner.ui.Palette
 import com.lqanh.exhibitionboothlayoutdesigner.ui.SaveVersionDialog
 import com.lqanh.exhibitionboothlayoutdesigner.ui.metres
+import com.lqanh.exhibitionboothlayoutdesigner.ui.count
 
 @Composable
 fun EditorScreen(
@@ -114,18 +115,18 @@ fun EditorScreen(
         topBar = {
             BackTopBar(
                 booth.name, onBack,
-                subtitle = "${metres(booth.widthCm)} × ${metres(booth.depthCm)} · lưới ${booth.gridCm} cm · ${booth.cols}×${booth.rows} ô",
+                subtitle = "${metres(booth.widthCm)} × ${metres(booth.depthCm)} · grid ${booth.gridCm} cm · ${booth.cols}×${booth.rows} cells",
             ) {
                 IconButton(onClick = { onOpen("checklist") }) { Icon(Icons.Default.Checklist, "Checklist") }
-                IconButton(onClick = { onOpen("versions") }) { Icon(Icons.Default.History, "Phiên bản") }
+                IconButton(onClick = { onOpen("versions") }) { Icon(Icons.Default.History, "Versions") }
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Thêm") }
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "More") }
                     DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("Thiết lập gian hàng") }, leadingIcon = { Icon(Icons.Default.Settings, null) },
+                        DropdownMenuItem(text = { Text("Booth setup") }, leadingIcon = { Icon(Icons.Default.Settings, null) },
                             onClick = { menu = false; onOpen("setup") })
-                        DropdownMenuItem(text = { Text("Danh mục thiết bị") }, leadingIcon = { Icon(Icons.Default.Category, null) },
+                        DropdownMenuItem(text = { Text("Equipment catalog") }, leadingIcon = { Icon(Icons.Default.Category, null) },
                             onClick = { menu = false; onOpen("catalog") })
-                        DropdownMenuItem(text = { Text("Lưu phiên bản") }, leadingIcon = { Icon(Icons.Default.Save, null) },
+                        DropdownMenuItem(text = { Text("Save version") }, leadingIcon = { Icon(Icons.Default.Save, null) },
                             onClick = { menu = false; showSave = true })
                     }
                 }
@@ -145,11 +146,11 @@ fun EditorScreen(
                     Column(Modifier.padding(14.dp)) {
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 10.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (s.issues.isEmpty()) TintChip("Hợp lệ", Palette.Ok, Icons.Default.CheckCircle)
-                            else TintChip("${s.issues.size} lỗi", ErrorRed, Icons.Default.Warning)
-                            TintChip("${booth.cols}×${booth.rows} ô", Palette.Primary, Icons.Default.GridOn)
-                            TintChip("${s.items.size} thiết bị", Palette.Teal, Icons.Default.Inventory2)
-                            TintChip("Lối vào: cạnh ${booth.entranceSide.label().lowercase()}", Palette.Purple, Icons.Default.MeetingRoom)
+                            if (s.issues.isEmpty()) TintChip("Valid", Palette.Ok, Icons.Default.CheckCircle)
+                            else TintChip(count(s.issues.size, "issue"), ErrorRed, Icons.Default.Warning)
+                            TintChip("${booth.cols}×${booth.rows} cells", Palette.Primary, Icons.Default.GridOn)
+                            TintChip(count(s.items.size, "item"), Palette.Teal, Icons.Default.Inventory2)
+                            TintChip("Entrance: ${booth.entranceSide.label().lowercase()} side", Palette.Purple, Icons.Default.MeetingRoom)
                         }
                         Box(Modifier.weight(1f).fillMaxWidth()
                             .background(Brush.verticalGradient(listOf(Color(0xFFEFF4FB), Color(0xFFE6EEF8))), RoundedCornerShape(16.dp))
@@ -202,26 +203,26 @@ private fun SelectionBar(
     ) {
         if (item == null || type == null) {
             Icon(Icons.Default.TouchApp, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-            Text("Chọn thiết bị ở thanh dưới để thêm · chạm để chọn · kéo để di chuyển",
+            Text("Pick equipment below to add · tap to select · drag to move",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             val outside = s.issues.any { it.type == IssueType.OUT_OF_BOUNDS && item.id in it.itemIds }
             CategoryBadge(type.category, size = 32.dp)
             Column(Modifier.weight(1f)) {
                 Text(s.labels[item.id] ?: type.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Text("${type.widthCm}×${type.depthCm} cm · xoay ${item.rotation}°", style = MaterialTheme.typography.bodySmall,
+                Text("${type.widthCm}×${type.depthCm} cm · rotated ${item.rotation}°", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (outside) {
                 FilledTonalButton(onClick = { onMoveInside(item.id) }) {
-                    Icon(Icons.Default.ZoomOutMap, null, Modifier.size(18.dp)); Text(" Đưa vào")
+                    Icon(Icons.Default.ZoomOutMap, null, Modifier.size(18.dp)); Text(" Move inside")
                 }
             }
             FilledTonalButton(onClick = { onRotate(item.id) }) {
-                Icon(Icons.AutoMirrored.Filled.RotateRight, null, Modifier.size(18.dp)); Text(" Xoay")
+                Icon(Icons.AutoMirrored.Filled.RotateRight, null, Modifier.size(18.dp)); Text(" Rotate")
             }
             OutlinedButton(onClick = { onRemove(item.id) }, border = BorderStroke(1.dp, ErrorRed.copy(alpha = 0.5f))) {
-                Icon(Icons.Default.Delete, null, Modifier.size(18.dp), tint = ErrorRed); Text(" Xoá", color = ErrorRed)
+                Icon(Icons.Default.Delete, null, Modifier.size(18.dp), tint = ErrorRed); Text(" Delete", color = ErrorRed)
             }
         }
     }
@@ -234,9 +235,9 @@ private fun StockBar(s: BoothUiState, onAdd: (Long) -> Unit) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconBadge(Icons.Default.Inventory2, Palette.Orange, size = 24.dp)
-                Text("Chạm để thêm thiết bị", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text("Tap to add equipment", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.weight(1f))
-                Text("còn lại / có sẵn", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("left / available", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(
                 Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp),
@@ -303,15 +304,15 @@ private fun IssuePanel(issues: List<Issue>, alwaysOpen: Boolean, onPick: (Long) 
         ) {
             Icon(if (ok) Icons.Default.CheckCircle else Icons.Default.Warning, null, tint = Color.White, modifier = Modifier.size(22.dp))
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                Text(if (ok) "Layout hợp lệ" else "${issues.size} lỗi cần sửa", color = Color.White, fontWeight = FontWeight.Bold,
+                Text(if (ok) "Layout is valid" else "${count(issues.size, "issue")} to fix", color = Color.White, fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleSmall)
-                Text(if (ok) "Sẵn sàng lắp đặt" else "Chạm vào lỗi để chọn thiết bị", color = Color.White.copy(alpha = 0.85f),
+                Text(if (ok) "Ready for setup" else "Tap an issue to select the item", color = Color.White.copy(alpha = 0.85f),
                     style = MaterialTheme.typography.labelSmall)
             }
             if (!alwaysOpen && !ok) Icon(if (open) Icons.Default.ExpandMore else Icons.Default.ExpandLess, null, tint = Color.White)
         }
         if (ok && alwaysOpen) {
-            Text("Không có chồng lấn, lối vào thông thoáng, mọi thiết bị nằm trong gian hàng và đủ số lượng.",
+            Text("No overlaps, the entrance is clear, every item is inside the booth and within stock.",
                 Modifier.padding(14.dp),
                 style = MaterialTheme.typography.bodySmall, color = Palette.Ok)
         }

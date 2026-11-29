@@ -24,7 +24,7 @@ class ScreenRenderTest {
     }
 
     private fun state(items: List<PlacedItem>, installed: Map<Long, Int> = mapOf(1L to 2)): BoothUiState {
-        val booth = NewBoothDefaults.copy(id = 1, name = "Gian hàng CLB Robot")
+        val booth = NewBoothDefaults.copy(id = 1, name = "Robotics Club Booth")
         val types = defaultCatalog(1).mapIndexed { i, t -> t.copy(id = i + 1L) }
         return BoothUiState(
             loaded = true, booth = booth, types = types, items = items,
@@ -62,9 +62,9 @@ class ScreenRenderTest {
         val s = state(fixedItems)
         val booth = s.booth!!
         val versions = listOf(
-            com.lqanh.exhibitionboothlayoutdesigner.domain.LayoutVersion(2, 1, "Sau khi sửa lối vào", 1_764_400_000_000,
+            com.lqanh.exhibitionboothlayoutdesigner.domain.LayoutVersion(2, 1, "After fixing the entrance", 1_764_400_000_000,
                 com.lqanh.exhibitionboothlayoutdesigner.domain.LayoutSnapshot(booth, fixedItems)),
-            com.lqanh.exhibitionboothlayoutdesigner.domain.LayoutVersion(1, 1, "Bản nháp đầu", 1_764_390_000_000,
+            com.lqanh.exhibitionboothlayoutdesigner.domain.LayoutVersion(1, 1, "First draft", 1_764_390_000_000,
                 com.lqanh.exhibitionboothlayoutdesigner.domain.LayoutSnapshot(booth, blockedItems)),
         )
         VersionsScreen(versions, s.types, {}, {}, {})
@@ -77,8 +77,8 @@ class ScreenRenderTest {
     @Test fun boothListScreen() {
         val repo = Screenshots.memoryRepo()
         kotlinx.coroutines.runBlocking {
-            repo.createBooth(NewBoothDefaults.copy(name = "Gian hàng CLB Robot"))
-            repo.createBooth(NewBoothDefaults.copy(name = "Hội chợ việc làm", widthCm = 800, depthCm = 500, entranceSide = com.lqanh.exhibitionboothlayoutdesigner.domain.EntranceSide.LEFT, entranceOffset = 3))
+            repo.createBooth(NewBoothDefaults.copy(name = "Robotics Club Booth"))
+            repo.createBooth(NewBoothDefaults.copy(name = "Job Fair Booth", widthCm = 800, depthCm = 500, entranceSide = com.lqanh.exhibitionboothlayoutdesigner.domain.EntranceSide.LEFT, entranceOffset = 3))
         }
         shot("booth-list", 480, 900) { BoothListScreen(repo, onOpen = {}, onNew = {}) }
     }

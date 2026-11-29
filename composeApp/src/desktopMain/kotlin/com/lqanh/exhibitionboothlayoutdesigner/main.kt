@@ -1,5 +1,6 @@
 package com.lqanh.exhibitionboothlayoutdesigner
 
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -13,7 +14,8 @@ fun main() {
     application {
         Window(
             onCloseRequest = ::exitApplication,
-            title = "Thiết kế gian hàng triển lãm",
+            title = "Exhibition Booth Designer",
+            icon = @Suppress("DEPRECATION") painterResource("icon.png"),
             state = rememberWindowState(width = 1100.dp, height = 760.dp),
         ) {
             App(repo)

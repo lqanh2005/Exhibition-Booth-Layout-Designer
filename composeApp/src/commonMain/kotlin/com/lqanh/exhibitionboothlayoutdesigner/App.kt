@@ -145,7 +145,7 @@ private fun WhenLoaded(vm: BoothViewModel, content: @Composable (BoothUiState) -
     val s by vm.state.collectAsState()
     when {
         !s.loaded -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        s.booth == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Không tìm thấy gian hàng") }
+        s.booth == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Booth not found") }
         else -> content(s)
     }
 }

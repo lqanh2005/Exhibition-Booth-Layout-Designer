@@ -59,11 +59,11 @@ fun CatalogScreen(
 
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
-        topBar = { BackTopBar("Danh mục thiết bị", onBack, subtitle = "${types.size} loại · chạm để sửa") },
+        topBar = { BackTopBar("Equipment catalog", onBack, subtitle = "${types.size} types · tap to edit") },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { editing = EquipmentType(boothId = 0, name = "", category = Category.TABLE, widthCm = 100, depthCm = 50, availableQty = 1) },
-                icon = { Icon(Icons.Default.Add, null) }, text = { Text("Thêm thiết bị") },
+                icon = { Icon(Icons.Default.Add, null) }, text = { Text("Add equipment") },
                 containerColor = MaterialTheme.colorScheme.primary, contentColor = Color.White,
             )
         },
@@ -81,18 +81,18 @@ fun CatalogScreen(
                             Icon(Icons.Default.Inventory2, null, tint = Color.White, modifier = Modifier.size(30.dp))
                         }
                         Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                            Text("Kho thiết bị", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                            Text("Số lượng có sẵn giới hạn số thiết bị đặt được", color = Color.White.copy(alpha = 0.88f),
+                            Text("Equipment stock", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text("Available quantity limits how many can be placed", color = Color.White.copy(alpha = 0.88f),
                                 style = MaterialTheme.typography.bodySmall)
                         }
                     }
                     val total = types.sumOf { it.availableQty }
                     val placedAll = types.sumOf { placedCount[it.id] ?: 0 }
                     Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        HeroStat("${types.size}", "Loại", Modifier.weight(1f))
-                        HeroStat("$total", "Có sẵn", Modifier.weight(1f))
-                        HeroStat("$placedAll", "Đã đặt", Modifier.weight(1f))
-                        HeroStat("${(total - placedAll).coerceAtLeast(0)}", "Còn lại", Modifier.weight(1f))
+                        HeroStat("${types.size}", "Types", Modifier.weight(1f))
+                        HeroStat("$total", "Available", Modifier.weight(1f))
+                        HeroStat("$placedAll", "Placed", Modifier.weight(1f))
+                        HeroStat("${(total - placedAll).coerceAtLeast(0)}", "Remaining", Modifier.weight(1f))
                     }
                 }
             }
@@ -120,11 +120,11 @@ fun CatalogScreen(
                         Column(Modifier.padding(start = 12.dp), horizontalAlignment = Alignment.End) {
                             Text("$placed / ${t.availableQty}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                                 color = if (over) ErrorRed else MaterialTheme.colorScheme.onSurface)
-                            Text(if (over) "vượt ${placed - t.availableQty}" else "đặt / có", style = MaterialTheme.typography.labelSmall,
+                            Text(if (over) "over by ${placed - t.availableQty}" else "placed / avail.", style = MaterialTheme.typography.labelSmall,
                                 color = if (over) ErrorRed else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         IconButton(onClick = { deleting = t }) {
-                            Icon(Icons.Default.DeleteOutline, "Xoá", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(Icons.Default.DeleteOutline, "Delete", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -139,13 +139,13 @@ fun CatalogScreen(
         val placed = placedCount[t.id] ?: 0
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("Xoá \"${t.name}\"?") },
+            title = { Text("Delete \"${t.name}\"?") },
             text = {
-                Text(if (placed > 0) "Sẽ xoá $placed thiết bị đã đặt trong layout và tiến độ lắp của loại này."
-                else "Loại thiết bị này chưa được đặt trong layout.")
+                Text(if (placed > 0) "This removes ${count(placed, "placed item")} from the layout and this type's setup progress."
+                else "This type is not placed in the layout yet.")
             },
-            confirmButton = { TextButton(onClick = { onDelete(t.id); deleting = null }) { Text("Xoá", color = ErrorRed) } },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Huỷ") } },
+            confirmButton = { TextButton(onClick = { onDelete(t.id); deleting = null }) { Text("Delete", color = ErrorRed) } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
         )
     }
 }
@@ -160,22 +160,22 @@ private fun TypeDialog(initial: EquipmentType, onDismiss: () -> Unit, onSave: (E
     var menu by remember { mutableStateOf(false) }
 
     val errors = buildList {
-        if (name.isBlank()) add("Tên không được để trống")
-        if (width.toIntOrZero() <= 0 || depth.toIntOrZero() <= 0) add("Kích thước phải lớn hơn 0")
-        if (qty.isEmpty()) add("Nhập số lượng (≥ 0)")
+        if (name.isBlank()) add("Name cannot be empty")
+        if (width.toIntOrZero() <= 0 || depth.toIntOrZero() <= 0) add("Size must be greater than 0")
+        if (qty.isEmpty()) add("Enter a quantity (≥ 0)")
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { CategoryBadge(category, size = 40.dp) },
-        title = { Text(if (initial.id == 0L) "Thêm thiết bị" else "Sửa thiết bị") },
+        title = { Text(if (initial.id == 0L) "Add equipment" else "Edit equipment") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(name, { name = it }, label = { Text("Tên") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Box {
                     OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) {
                         Icon(category.icon(), null, Modifier.size(18.dp))
-                        Text("  Loại: ${category.label()}", Modifier.weight(1f))
+                        Text("  Type: ${category.label()}", Modifier.weight(1f))
                         Icon(Icons.Default.ArrowDropDown, null)
                     }
                     DropdownMenu(menu, onDismissRequest = { menu = false }) {
@@ -186,10 +186,10 @@ private fun TypeDialog(initial: EquipmentType, onDismiss: () -> Unit, onSave: (E
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NumberField("Rộng", width, { width = it }, Modifier.weight(1f), suffix = "cm")
-                    NumberField("Sâu", depth, { depth = it }, Modifier.weight(1f), suffix = "cm")
+                    NumberField("Width", width, { width = it }, Modifier.weight(1f), suffix = "cm")
+                    NumberField("Depth", depth, { depth = it }, Modifier.weight(1f), suffix = "cm")
                 }
-                NumberField("Số lượng có sẵn", qty, { qty = it }, Modifier.fillMaxWidth())
+                NumberField("Available quantity", qty, { qty = it }, Modifier.fillMaxWidth())
                 errors.forEach { Text("• $it", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         },
@@ -197,8 +197,8 @@ private fun TypeDialog(initial: EquipmentType, onDismiss: () -> Unit, onSave: (E
             TextButton(enabled = errors.isEmpty(), onClick = {
                 onSave(initial.copy(name = name.trim(), category = category, widthCm = width.toIntOrZero(),
                     depthCm = depth.toIntOrZero(), availableQty = qty.toIntOrZero()))
-            }) { Text("Lưu") }
+            }) { Text("Save") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Huỷ") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

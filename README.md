@@ -1,64 +1,67 @@
 # Exhibition Booth Layout Designer
 
-App đa nền tảng (Compose Multiplatform) để thiết kế gian hàng triển lãm trên lưới, kiểm tra lỗi layout và quản lý checklist lắp đặt.
+<img src="docs/app-icon.png" width="96" alt="App icon">
 
-Cùng một bộ code chạy được trên:
+A cross-platform app (Compose Multiplatform) for laying out an exhibition booth on a grid, checking the layout for problems, and tracking the setup checklist.
+
+The same code runs on:
 - **Android**
 - **Windows desktop**
-- **iOS**: đã khai báo target, nhưng cần máy Mac để build.
+- **iOS**: the target is declared, but building it needs a Mac.
 
-## Chạy app
+## Running the app
 
-Yêu cầu: JDK 17 trở lên và Android SDK (đã có sẵn nếu bạn dùng Android Studio).
+Requirements: JDK 17 or newer and the Android SDK (already installed if you use Android Studio).
 
-| Mục đích | Lệnh |
+| Purpose | Command |
 |---|---|
-| Chạy bản desktop (Windows) | `.\gradlew.bat :composeApp:run` |
-| Cài lên Android emulator hoặc điện thoại | `.\gradlew.bat :composeApp:installDebug` |
-| Chạy toàn bộ test | `.\gradlew.bat :composeApp:desktopTest` |
+| Run the desktop (Windows) app | `.\gradlew.bat :composeApp:run` |
+| Install on an Android emulator or phone | `.\gradlew.bat :composeApp:installDebug` |
+| Run all tests | `.\gradlew.bat :composeApp:desktopTest` |
 
-Trong Android Studio, chọn cấu hình `composeApp` rồi bấm Run để chạy bản Android.
+In Android Studio, pick the `composeApp` configuration and press Run to start the Android app.
 
-Nơi lưu dữ liệu (SQLite):
-- Android: bộ nhớ riêng của app.
+Where data is stored (SQLite):
+- Android: the app's private storage.
 - Desktop: `%USERPROFILE%\.exhibition-booth\booth.db`.
 
-## Cấu trúc
+## Structure
 
 ```
 composeApp/src/
-  commonMain/kotlin/.../domain/   Model, hình học lưới, kiểm tra lỗi, checklist (thuần Kotlin, có test)
+  commonMain/kotlin/.../domain/   Model, grid geometry, validation, checklist (pure Kotlin, tested)
   commonMain/kotlin/.../data/     BoothRepository (SQLDelight)
-  commonMain/kotlin/.../ui/       Các màn hình Compose dùng chung cho mọi nền tảng
-  commonMain/sqldelight/          Schema cơ sở dữ liệu
-  androidMain/, desktopMain/, iosMain/   Điểm khởi động và driver SQLite của từng nền tảng
-  commonTest/, desktopTest/       Unit test, test giao diện end-to-end, ảnh chụp màn hình
+  commonMain/kotlin/.../ui/       Compose screens shared by every platform
+  commonMain/sqldelight/          Database schema
+  androidMain/, desktopMain/, iosMain/   Per-platform entry points and SQLite drivers
+  commonTest/, desktopTest/       Unit tests, end-to-end UI tests, screenshots
+tools/make_icon.py                Generates the app icon (Android + desktop)
 ```
 
-## Kịch bản cho bài essay
+## Essay scenarios
 
-### 1. Sửa lối vào bị chắn, rồi tạo checklist
+### 1. Fix a blocked entrance, then generate the checklist
 
-1. Bấm **Thêm gian hàng** và giữ giá trị mặc định: 600 × 400 cm, lưới 50 cm, lối vào ở cạnh **Dưới**, bắt đầu từ ô 5, rộng 2 ô, sâu 2 ô. Bấm **Lưu**.
-2. Ở thanh dưới, bấm chip **Bàn** để thêm một cái bàn.
-3. Kéo bàn vào vùng sọc đỏ ở cạnh dưới. Bàn và vùng lối vào chuyển sang viền đỏ, và bảng lỗi hiện **"Bàn #1 chắn lối vào"**. *(Chụp màn hình.)*
-4. Kéo bàn ra chỗ khác. Bảng lỗi đổi thành **"✓ Layout hợp lệ"**. *(Chụp màn hình.)*
-5. Thêm vài vật thể khác, rồi bấm biểu tượng **Checklist**. Checklist hiện các loại thiết bị với số lượng Cần / Đã lắp / Còn lại. *(Chụp màn hình.)*
+1. Tap **Add booth** and keep the defaults: 600 × 400 cm, 50 cm grid, entrance on the **Bottom** side, starting at cell 5, 2 cells wide, 2 cells deep. Tap **Create booth**.
+2. In the bottom bar, tap the **Table** chip to add a table.
+3. Drag the table into the red hatched zone at the bottom edge. The table and the entrance zone get a red outline, and the issue panel shows **"Table #1 blocks the entrance"**. *(Take a screenshot.)*
+4. Drag the table somewhere else. The panel changes to **"Layout is valid"**. *(Take a screenshot.)*
+5. Add a few more items, then tap the **Checklist** icon. The checklist lists each equipment type with Required / Installed / Remaining counts. *(Take a screenshot.)*
 
-### 2. Thêm bàn sau khi đã bắt đầu lắp đặt
+### 2. Add a table after setup has started
 
-1. Đặt 3 cái bàn trong layout. Mở **Checklist** và bấm **+** hai lần ở dòng Bàn. Dòng Bàn hiện **Cần 3 · Đã lắp 2 · Còn lại 1**. *(Chụp màn hình.)*
-2. Quay lại layout và bấm chip **Bàn** để thêm cái bàn thứ 4. Chip đổi thành `Bàn 0/4`.
-3. Mở lại **Checklist**. Dòng Bàn hiện **Cần 4 · Đã lắp 2 · Còn lại 2**: số đã lắp được giữ nguyên, phần còn lại được tính lại. *(Chụp màn hình.)*
+1. Place 3 tables in the layout. Open the **Checklist** and tap **+** twice on the Table row. The Table row shows **Required 3 · Installed 2 · Remaining 1**. *(Take a screenshot.)*
+2. Go back to the layout and tap the **Table** chip to add a 4th table. The chip changes to `Table 0/4`.
+3. Open the **Checklist** again. The Table row shows **Required 4 · Installed 2 · Remaining 2**: the installed count is kept and the remainder is recalculated. *(Take a screenshot.)*
 
-Gợi ý thêm: nếu xoá bớt bàn sau khi đã lắp, checklist sẽ báo **"Dư N — cần tháo"**.
+Tip: if you remove tables after they were installed, the checklist warns **"N extra — remove"**.
 
-### Phiên bản layout
+### Layout versions
 
-- Chọn menu **⋮ → Lưu phiên bản** để lưu layout hiện tại.
-- Biểu tượng **Phiên bản** liệt kê các bản đã lưu, mỗi bản có ảnh thu nhỏ và nút **Khôi phục**.
-- Khi khôi phục, layout được thay bằng bản đã lưu nhưng **tiến độ lắp đặt được giữ nguyên**.
+- Use **⋮ → Save version** to save the current layout.
+- The **Versions** icon lists saved versions, each with a thumbnail and a **Restore** button.
+- Restoring replaces the layout with the saved one, but **setup progress is kept**.
 
-## Ảnh chụp màn hình tự động
+## Automatic screenshots
 
-Chạy `.\gradlew.bat :composeApp:desktopTest`. Ảnh chụp các màn hình, gồm cả hai kịch bản trên, được lưu vào `composeApp/build/screenshots/`.
+Run `.\gradlew.bat :composeApp:desktopTest`. Screenshots of every screen, including both scenarios above, are saved to `composeApp/build/screenshots/`.

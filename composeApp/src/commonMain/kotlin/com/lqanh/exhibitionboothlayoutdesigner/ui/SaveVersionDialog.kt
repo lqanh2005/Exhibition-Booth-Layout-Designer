@@ -15,9 +15,9 @@ fun SaveVersionDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var label by remember { mutableStateOf(formatTime(nowMillis())) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Lưu phiên bản layout") },
-        text = { OutlinedTextField(label, { label = it }, label = { Text("Tên phiên bản") }, singleLine = true) },
-        confirmButton = { TextButton(enabled = label.isNotBlank(), onClick = { onSave(label.trim()) }) { Text("Lưu") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Huỷ") } },
+        title = { Text("Save layout version") },
+        text = { OutlinedTextField(label, { label = it }, label = { Text("Version name") }, singleLine = true) },
+        confirmButton = { TextButton(enabled = label.isNotBlank(), onClick = { onSave(label.trim()) }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

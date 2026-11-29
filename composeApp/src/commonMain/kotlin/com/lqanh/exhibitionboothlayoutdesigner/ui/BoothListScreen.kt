@@ -60,10 +60,10 @@ fun BoothListScreen(repo: BoothRepository, onOpen: (Long) -> Unit, onNew: () -> 
 
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
-        topBar = { BackTopBar("Thiết kế gian hàng triển lãm", onBack = null, subtitle = "Chọn một gian hàng để chỉnh layout") },
+        topBar = { BackTopBar("Exhibition Booth Designer", onBack = null, subtitle = "Pick a booth to edit its layout") },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = onNew, icon = { Icon(Icons.Default.Add, null) }, text = { Text("Thêm gian hàng") },
+                onClick = onNew, icon = { Icon(Icons.Default.Add, null) }, text = { Text("Add booth") },
                 containerColor = MaterialTheme.colorScheme.primary, contentColor = Color.White,
             )
         },
@@ -82,25 +82,25 @@ fun BoothListScreen(repo: BoothRepository, onOpen: (Long) -> Unit, onNew: () -> 
                                 Icon(Icons.Default.Storefront, null, tint = Color.White, modifier = Modifier.size(32.dp))
                             }
                             Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                                Text("Xin chào!", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelLarge)
-                                Text("Gian hàng triển lãm", color = Color.White, style = MaterialTheme.typography.titleLarge,
+                                Text("Welcome!", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelLarge)
+                                Text("Exhibition booths", color = Color.White, style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold)
-                                Text("Xếp thiết bị · kiểm lỗi · theo dõi lắp đặt", color = Color.White.copy(alpha = 0.85f),
+                                Text("Arrange · validate · track setup", color = Color.White.copy(alpha = 0.85f),
                                     style = MaterialTheme.typography.bodySmall)
                             }
                         }
                         Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            HeroStat("${booths.size}", "Gian hàng", Modifier.weight(1f))
-                            HeroStat("${booths.sumOf { it.widthCm.toLong() * it.depthCm } / 10000} m²", "Diện tích", Modifier.weight(1f))
-                            HeroStat("${booths.sumOf { it.cols * it.rows }}", "Ô lưới", Modifier.weight(1f))
+                            HeroStat("${booths.size}", "Booths", Modifier.weight(1f))
+                            HeroStat("${booths.sumOf { it.widthCm.toLong() * it.depthCm } / 10000} m²", "Area", Modifier.weight(1f))
+                            HeroStat("${booths.sumOf { it.cols * it.rows }}", "Cells", Modifier.weight(1f))
                         }
                     }
                 }
                 if (booths.isEmpty()) item {
-                    EmptyState(Icons.Default.Storefront, "Chưa có gian hàng nào",
-                        "Bấm \"Thêm gian hàng\" để nhập kích thước, lưới và vị trí lối vào.", Modifier.fillMaxWidth())
+                    EmptyState(Icons.Default.Storefront, "No booths yet",
+                        "Tap \"Add booth\" to enter the size, grid and entrance position.", Modifier.fillMaxWidth())
                 } else item {
-                    Text("Gian hàng của bạn", Modifier.padding(top = 6.dp, start = 4.dp), style = MaterialTheme.typography.titleMedium,
+                    Text("Your booths", Modifier.padding(top = 6.dp, start = 4.dp), style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 }
                 items(booths.size, key = { booths[it].id }) { index ->
@@ -120,16 +120,16 @@ fun BoothListScreen(repo: BoothRepository, onOpen: (Long) -> Unit, onNew: () -> 
                             }
                             Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(b.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                Text("${metres(b.widthCm)} × ${metres(b.depthCm)} · ô ${b.gridCm} cm", maxLines = 1,
+                                Text("${metres(b.widthCm)} × ${metres(b.depthCm)} · grid ${b.gridCm} cm", maxLines = 1,
                                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    TintChip("${b.cols}×${b.rows} ô", accent)
-                                    TintChip("Cửa ${b.entranceSide.label().lowercase()}", Palette.Purple)
+                                    TintChip("${b.cols}×${b.rows} cells", accent)
+                                    TintChip("Entrance ${b.entranceSide.label().lowercase()}", Palette.Purple)
                                 }
                             }
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 IconButton(onClick = { toDelete = b }) {
-                                    Icon(Icons.Default.DeleteOutline, "Xoá", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Icon(Icons.Default.DeleteOutline, "Delete", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = accent)
                             }
@@ -144,10 +144,10 @@ fun BoothListScreen(repo: BoothRepository, onOpen: (Long) -> Unit, onNew: () -> 
     toDelete?.let { b ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
-            title = { Text("Xoá gian hàng?") },
-            text = { Text("Gian hàng \"${b.name}\" cùng layout, checklist và các phiên bản sẽ bị xoá vĩnh viễn.") },
-            confirmButton = { TextButton(onClick = { scope.launch { repo.deleteBooth(b.id) }; toDelete = null }) { Text("Xoá", color = ErrorRed) } },
-            dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Huỷ") } },
+            title = { Text("Delete booth?") },
+            text = { Text("Booth \"${b.name}\" and its layout, checklist and versions will be deleted permanently.") },
+            confirmButton = { TextButton(onClick = { scope.launch { repo.deleteBooth(b.id) }; toDelete = null }) { Text("Delete", color = ErrorRed) } },
+            dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Cancel") } },
         )
     }
 }

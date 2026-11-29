@@ -54,7 +54,7 @@ import com.lqanh.exhibitionboothlayoutdesigner.domain.cols
 import com.lqanh.exhibitionboothlayoutdesigner.domain.rows
 
 val NewBoothDefaults = Booth(
-    name = "Gian hàng mới", widthCm = 600, depthCm = 400, gridCm = 50,
+    name = "New booth", widthCm = 600, depthCm = 400, gridCm = 50,
     entranceSide = EntranceSide.BOTTOM, entranceOffset = 5, entranceWidth = 2, clearDepth = 2,
 )
 
@@ -77,12 +77,12 @@ fun BoothSetupScreen(initial: Booth, isNew: Boolean, onBack: () -> Unit, onSave:
         clearDepth = clear.toIntOrZero(),
     )
     val errors = boothInputErrors(booth) +
-        (if (booth.name.isBlank()) listOf("Tên gian hàng không được để trống") else emptyList()) +
-        (if (booth.gridCm in 1 until 10) listOf("Bước lưới tối thiểu 10 cm") else emptyList())
+        (if (booth.name.isBlank()) listOf("Booth name cannot be empty") else emptyList()) +
+        (if (booth.gridCm in 1 until 10) listOf("Grid step must be at least 10 cm") else emptyList())
 
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
-        topBar = { BackTopBar(if (isNew) "Gian hàng mới" else "Thiết lập gian hàng", onBack) },
+        topBar = { BackTopBar(if (isNew) "New booth" else "Booth setup", onBack) },
     ) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).keyboardPadding().verticalScroll(rememberScrollState())
@@ -98,44 +98,44 @@ fun BoothSetupScreen(initial: Booth, isNew: Boolean, onBack: () -> Unit, onSave:
                             Icon(Icons.Default.Storefront, null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(30.dp))
                         }
                         Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                            Text(name.ifBlank { "Chưa đặt tên" }, color = androidx.compose.ui.graphics.Color.White,
+                            Text(name.ifBlank { "Untitled" }, color = androidx.compose.ui.graphics.Color.White,
                                 style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1)
-                            Text(if (isNew) "Nhập kích thước, lưới và vị trí lối vào" else "Chỉnh kích thước, lưới và lối vào",
+                            Text(if (isNew) "Enter the size, grid and entrance position" else "Adjust the size, grid and entrance",
                                 color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                     Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        HeroStat(metres(booth.widthCm), "Rộng", Modifier.weight(1f))
-                        HeroStat(metres(booth.depthCm), "Sâu", Modifier.weight(1f))
-                        HeroStat(if (booth.gridCm > 0) "${booth.cols}×${booth.rows}" else "—", "Ô lưới", Modifier.weight(1f))
-                        HeroStat("${(booth.widthCm.toLong() * booth.depthCm / 10000)} m²", "Diện tích", Modifier.weight(1f))
+                        HeroStat(metres(booth.widthCm), "Width", Modifier.weight(1f))
+                        HeroStat(metres(booth.depthCm), "Depth", Modifier.weight(1f))
+                        HeroStat(if (booth.gridCm > 0) "${booth.cols}×${booth.rows}" else "—", "Cells", Modifier.weight(1f))
+                        HeroStat("${(booth.widthCm.toLong() * booth.depthCm / 10000)} m²", "Area", Modifier.weight(1f))
                     }
                 }
-                SectionCard("Thông tin gian hàng", icon = Icons.Default.Straighten, color = Palette.Primary) {
-                    OutlinedTextField(name, { name = it }, label = { Text("Tên gian hàng") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                SectionCard("Booth details", icon = Icons.Default.Straighten, color = Palette.Primary) {
+                    OutlinedTextField(name, { name = it }, label = { Text("Booth name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NumberField("Chiều rộng", width, { width = it }, Modifier.weight(1f), suffix = "cm")
-                        NumberField("Chiều sâu", depth, { depth = it }, Modifier.weight(1f), suffix = "cm")
-                        NumberField("Bước lưới", grid, { grid = it }, Modifier.weight(1f), suffix = "cm")
+                        NumberField("Width", width, { width = it }, Modifier.weight(1f), suffix = "cm")
+                        NumberField("Depth", depth, { depth = it }, Modifier.weight(1f), suffix = "cm")
+                        NumberField("Grid step", grid, { grid = it }, Modifier.weight(1f), suffix = "cm")
                     }
                 }
-                SectionCard("Lối vào (vùng phải để trống)", icon = Icons.Default.MeetingRoom, color = Palette.Purple) {
-                    Text("Lối vào nằm ở cạnh nào?", style = MaterialTheme.typography.labelLarge,
+                SectionCard("Entrance (keep clear)", icon = Icons.Default.MeetingRoom, color = Palette.Purple) {
+                    Text("Which side is the entrance on?", style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         EntranceSide.entries.forEach { s -> SideTile(s, side == s, Modifier.weight(1f)) { side = s } }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NumberField("Bắt đầu từ ô", offset, { offset = it }, Modifier.weight(1f))
-                        NumberField("Độ rộng", entW, { entW = it }, Modifier.weight(1f), suffix = "ô")
-                        NumberField("Độ sâu", clear, { clear = it }, Modifier.weight(1f), suffix = "ô")
+                        NumberField("Start cell", offset, { offset = it }, Modifier.weight(1f))
+                        NumberField("Width", entW, { entW = it }, Modifier.weight(1f), suffix = "cells")
+                        NumberField("Depth", clear, { clear = it }, Modifier.weight(1f), suffix = "cells")
                     }
-                    Text("Ô được đếm từ 0, tính từ góc trên bên trái.", style = MaterialTheme.typography.bodySmall,
+                    Text("Cells are counted from 0, starting at the top-left corner.", style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                SectionCard("Xem trước", icon = Icons.Default.Visibility, color = Palette.Teal) {
+                SectionCard("Preview", icon = Icons.Default.Visibility, color = Palette.Teal) {
                     if (errors.isEmpty()) {
-                        Text("${metres(booth.widthCm)} × ${metres(booth.depthCm)} · ${booth.cols} × ${booth.rows} ô",
+                        Text("${metres(booth.widthCm)} × ${metres(booth.depthCm)} · ${booth.cols} × ${booth.rows} cells",
                             style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                             GridPreview(booth, Modifier.widthIn(max = 460.dp).fillMaxWidth())
@@ -156,7 +156,7 @@ fun BoothSetupScreen(initial: Booth, isNew: Boolean, onBack: () -> Unit, onSave:
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
                 ) {
                     Icon(if (isNew) Icons.Default.AddBusiness else Icons.Default.Check, null, Modifier.size(20.dp))
-                    Text("  " + (if (isNew) "Tạo gian hàng" else "Lưu thay đổi"), fontWeight = FontWeight.SemiBold)
+                    Text("  " + (if (isNew) "Create booth" else "Save changes"), fontWeight = FontWeight.SemiBold)
                 }
             }
         }

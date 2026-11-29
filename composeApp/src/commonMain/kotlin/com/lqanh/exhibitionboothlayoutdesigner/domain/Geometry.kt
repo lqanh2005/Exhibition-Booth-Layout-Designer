@@ -38,27 +38,27 @@ fun firstFreeCell(
 }
 
 fun defaultCatalog(boothId: Long): List<EquipmentType> = listOf(
-    EquipmentType(boothId = boothId, name = "Bàn", category = Category.TABLE, widthCm = 120, depthCm = 60, availableQty = 4),
-    EquipmentType(boothId = boothId, name = "Ghế", category = Category.CHAIR, widthCm = 50, depthCm = 50, availableQty = 8),
-    EquipmentType(boothId = boothId, name = "Bảng trưng bày", category = Category.DISPLAY_BOARD, widthCm = 100, depthCm = 50, availableQty = 2),
-    EquipmentType(boothId = boothId, name = "Màn hình", category = Category.SCREEN, widthCm = 100, depthCm = 50, availableQty = 1),
-    EquipmentType(boothId = boothId, name = "Quầy", category = Category.COUNTER, widthCm = 150, depthCm = 60, availableQty = 1),
+    EquipmentType(boothId = boothId, name = "Table", category = Category.TABLE, widthCm = 120, depthCm = 60, availableQty = 4),
+    EquipmentType(boothId = boothId, name = "Chair", category = Category.CHAIR, widthCm = 50, depthCm = 50, availableQty = 8),
+    EquipmentType(boothId = boothId, name = "Display board", category = Category.DISPLAY_BOARD, widthCm = 100, depthCm = 50, availableQty = 2),
+    EquipmentType(boothId = boothId, name = "Screen", category = Category.SCREEN, widthCm = 100, depthCm = 50, availableQty = 1),
+    EquipmentType(boothId = boothId, name = "Counter", category = Category.COUNTER, widthCm = 150, depthCm = 60, availableQty = 1),
 )
 
 fun boothInputErrors(b: Booth): List<String> {
     val errors = mutableListOf<String>()
-    if (b.widthCm <= 0 || b.depthCm <= 0) errors += "Kích thước gian hàng phải lớn hơn 0"
+    if (b.widthCm <= 0 || b.depthCm <= 0) errors += "Booth size must be greater than 0"
     if (b.gridCm <= 0) {
-        errors += "Bước lưới phải lớn hơn 0"
+        errors += "Grid step must be greater than 0"
         return errors
     }
-    if (b.cols <= 0 || b.rows <= 0) errors += "Gian hàng phải lớn hơn một ô lưới"
-    if (b.entranceWidth <= 0) errors += "Độ rộng lối vào phải lớn hơn 0"
-    if (b.clearDepth <= 0) errors += "Độ sâu vùng cấm phải lớn hơn 0"
-    if (b.entranceOffset < 0) errors += "Vị trí lối vào không được âm"
+    if (b.cols <= 0 || b.rows <= 0) errors += "Booth must be larger than one grid cell"
+    if (b.entranceWidth <= 0) errors += "Entrance width must be greater than 0"
+    if (b.clearDepth <= 0) errors += "Clear zone depth must be greater than 0"
+    if (b.entranceOffset < 0) errors += "Entrance position cannot be negative"
     val sideLength = if (b.entranceSide == EntranceSide.TOP || b.entranceSide == EntranceSide.BOTTOM) b.cols else b.rows
     val depthLimit = if (b.entranceSide == EntranceSide.TOP || b.entranceSide == EntranceSide.BOTTOM) b.rows else b.cols
-    if (b.entranceOffset + b.entranceWidth > sideLength) errors += "Lối vào vượt quá cạnh gian hàng ($sideLength ô)"
-    if (b.clearDepth > depthLimit) errors += "Vùng cấm sâu hơn gian hàng ($depthLimit ô)"
+    if (b.entranceOffset + b.entranceWidth > sideLength) errors += "Entrance runs past the booth side ($sideLength cells)"
+    if (b.clearDepth > depthLimit) errors += "Clear zone is deeper than the booth ($depthLimit cells)"
     return errors
 }

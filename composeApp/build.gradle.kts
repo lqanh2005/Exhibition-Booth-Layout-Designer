@@ -107,6 +107,7 @@ compose.desktop {
             targetFormats(TargetFormat.Msi, TargetFormat.Dmg, TargetFormat.Deb)
             packageName = "ExhibitionBoothLayoutDesigner"
             packageVersion = "1.0.0"
+            windows { iconFile.set(project.file("icon.ico")) }
         }
     }
 }

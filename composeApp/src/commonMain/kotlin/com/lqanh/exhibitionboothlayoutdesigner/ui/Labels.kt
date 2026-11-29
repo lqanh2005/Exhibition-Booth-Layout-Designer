@@ -22,11 +22,11 @@ import com.lqanh.exhibitionboothlayoutdesigner.domain.Category
 import com.lqanh.exhibitionboothlayoutdesigner.domain.EntranceSide
 
 fun Category.label(): String = when (this) {
-    Category.TABLE -> "Bàn"
-    Category.CHAIR -> "Ghế"
-    Category.DISPLAY_BOARD -> "Bảng trưng bày"
-    Category.SCREEN -> "Màn hình"
-    Category.COUNTER -> "Quầy"
+    Category.TABLE -> "Table"
+    Category.CHAIR -> "Chair"
+    Category.DISPLAY_BOARD -> "Display board"
+    Category.SCREEN -> "Screen"
+    Category.COUNTER -> "Counter"
 }
 
 fun Category.color(): Color = when (this) {
@@ -57,10 +57,10 @@ fun CategoryBadge(category: Category, size: Dp = 36.dp, modifier: Modifier = Mod
 }
 
 fun EntranceSide.label(): String = when (this) {
-    EntranceSide.TOP -> "Trên"
-    EntranceSide.BOTTOM -> "Dưới"
-    EntranceSide.LEFT -> "Trái"
-    EntranceSide.RIGHT -> "Phải"
+    EntranceSide.TOP -> "Top"
+    EntranceSide.BOTTOM -> "Bottom"
+    EntranceSide.LEFT -> "Left"
+    EntranceSide.RIGHT -> "Right"
 }
 
 val ErrorRed = Palette.Error

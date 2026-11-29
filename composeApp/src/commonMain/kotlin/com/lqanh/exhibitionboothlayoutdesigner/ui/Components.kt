@@ -47,13 +47,16 @@ fun NumberField(label: String, text: String, onText: (String) -> Unit, modifier:
     )
 }
 
+/** "1 item", "3 items". */
+fun count(n: Int, one: String, many: String = one + "s"): String = "$n ${if (n == 1) one else many}"
+
 fun String.toIntOrZero(): Int = toIntOrNull() ?: 0
 
-/** "6 m", "6,5 m" — no trailing ",0". */
+/** "6 m", "6.5 m" — no trailing ".0". */
 fun metres(cm: Int): String {
     val whole = cm / 100
     val frac = cm % 100
-    return if (frac == 0) "$whole m" else "$whole,${frac.toString().padStart(2, '0').trimEnd('0')} m"
+    return if (frac == 0) "$whole m" else "$whole.${frac.toString().padStart(2, '0').trimEnd('0')} m"
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -72,7 +75,7 @@ fun BackTopBar(title: String, onBack: (() -> Unit)?, subtitle: String? = null, a
         },
         navigationIcon = {
             if (onBack != null) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Quay lại") }
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
             }
         },
         actions = { actions() },
