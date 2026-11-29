@@ -9,6 +9,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -26,6 +28,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.lqanh.exhibitionboothlayoutdesigner.data.BoothRepository
+import com.lqanh.exhibitionboothlayoutdesigner.ui.ErrorDialog
 import com.lqanh.exhibitionboothlayoutdesigner.ui.AppTheme
 import com.lqanh.exhibitionboothlayoutdesigner.ui.BoothListScreen
 import com.lqanh.exhibitionboothlayoutdesigner.ui.BoothSetupScreen
@@ -58,6 +61,8 @@ fun App(repo: BoothRepository) {
                 if (lifecycle.currentState == Lifecycle.State.RESUMED) nav.popBackStack()
             }
             val scope = rememberCoroutineScope()
+            var appError by remember { mutableStateOf<String?>(null) }
+            appError?.let { ErrorDialog(it, onDismiss = { appError = null }) }
 
             @Composable
             fun boothVm(entry: NavBackStackEntry): BoothViewModel {
@@ -69,15 +74,20 @@ fun App(repo: BoothRepository) {
 
             NavHost(nav, startDestination = "booths") {
                 composable("booths") {
-                    BoothListScreen(repo, onOpen = { go("booth/$it/editor") }, onNew = { go("booth/0/setup") })
+                    BoothListScreen(repo, onOpen = { go("booth/$it/editor") }, onNew = { go("booth/0/setup") }, onError = { appError = it })
                 }
                 composable("booth/{id}/setup", arguments = idArg) { entry ->
                     val id = entry.arguments?.getLong("id") ?: 0L
                     if (id == 0L) {
                         BoothSetupScreen(NewBoothDefaults, isNew = true, onBack = { entry.back() }) { b ->
                             scope.launch {
-                                val newId = repo.createBooth(b)
-                                nav.navigate("booth/$newId/editor") { popUpTo("booths") }
+                                try {
+                                    val newId = repo.createBooth(b)
+                                    nav.navigate("booth/$newId/editor") { popUpTo("booths") }
+                                } catch (e: Exception) {
+                                    appError = "Could not create the booth. ${e.message ?: ""}".trim()
+                                    entry.back()
+                                }
                             }
                         }
                     } else {
@@ -147,6 +157,8 @@ fun App(repo: BoothRepository) {
 @Composable
 private fun WhenLoaded(vm: BoothViewModel, content: @Composable (BoothUiState) -> Unit) {
     val s by vm.state.collectAsState()
+    val error by vm.error.collectAsState()
+    error?.let { ErrorDialog(it, onDismiss = vm::clearError) }
     when {
         !s.loaded -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         s.booth == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Booth not found") }

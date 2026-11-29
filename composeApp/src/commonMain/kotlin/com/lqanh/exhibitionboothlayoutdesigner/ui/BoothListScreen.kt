@@ -53,7 +53,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun BoothListScreen(repo: BoothRepository, onOpen: (Long) -> Unit, onNew: () -> Unit) {
+fun BoothListScreen(repo: BoothRepository, onOpen: (Long) -> Unit, onNew: () -> Unit, onError: (String) -> Unit = {}) {
     val booths by remember(repo) { repo.booths() }.collectAsState(emptyList())
     val scope = rememberCoroutineScope()
     var toDelete by remember { mutableStateOf<Booth?>(null) }
@@ -146,7 +146,7 @@ fun BoothListScreen(repo: BoothRepository, onOpen: (Long) -> Unit, onNew: () -> 
             onDismissRequest = { toDelete = null },
             title = { Text("Delete booth?") },
             text = { Text("Booth \"${b.name}\" and its layout, checklist and versions will be deleted permanently.") },
-            confirmButton = { TextButton(onClick = { scope.launch { repo.deleteBooth(b.id) }; toDelete = null }) { Text("Delete", color = ErrorRed) } },
+            confirmButton = { TextButton(onClick = { scope.launch { runCatching { repo.deleteBooth(b.id) }.onFailure { onError("Could not delete the booth. ${it.message ?: ""}".trim()) } }; toDelete = null }) { Text("Delete", color = ErrorRed) } },
             dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Cancel") } },
         )
     }

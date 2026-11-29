@@ -111,3 +111,8 @@ compose.desktop {
         }
     }
 }
+
+// Opt-in UI scenario test: ./gradlew :composeApp:desktopTest -Pacceptance.ui=true
+tasks.withType<Test>().configureEach {
+    providers.gradleProperty("acceptance.ui").orNull?.let { systemProperty("acceptance.ui", it) }
+}

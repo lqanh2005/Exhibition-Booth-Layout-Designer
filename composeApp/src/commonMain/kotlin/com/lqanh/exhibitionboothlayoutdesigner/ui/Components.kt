@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -151,3 +152,15 @@ fun EmptyState(icon: androidx.compose.ui.graphics.vector.ImageVector, title: Str
 @Composable
 fun RowSpaced(content: @Composable () -> Unit) =
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { content() }
+
+/** Plain error dialog for a failed save or load. */
+@Composable
+fun ErrorDialog(message: String, onDismiss: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(androidx.compose.material.icons.Icons.Default.ErrorOutline, null, tint = Palette.Error) },
+        title = { Text("Something went wrong") },
+        text = { Text(message) },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("OK") } },
+    )
+}

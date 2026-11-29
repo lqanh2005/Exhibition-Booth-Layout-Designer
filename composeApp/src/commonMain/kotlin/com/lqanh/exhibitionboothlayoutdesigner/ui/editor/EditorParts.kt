@@ -42,6 +42,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -273,6 +275,7 @@ fun LibraryBar(s: BoothUiState, onAdd: (Long) -> Unit) {
                     val c = t.category.color()
                     Surface(
                         onClick = { onAdd(t.id) },
+                        modifier = Modifier.semantics { contentDescription = "Add ${t.name}, $left of ${t.availableQty} left" },
                         shape = RoundedCornerShape(16.dp),
                         color = if (over) Palette.ErrorBg else c.copy(alpha = 0.07f),
                         border = BorderStroke(1.dp, if (over) ErrorRed else c.copy(alpha = 0.35f)),

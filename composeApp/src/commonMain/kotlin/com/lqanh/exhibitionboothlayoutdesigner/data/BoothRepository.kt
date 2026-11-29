@@ -88,6 +88,9 @@ class BoothRepository(
         }
     }
 
+    /** The layout as stored right now (not waiting for the Flow to emit). */
+    suspend fun currentItems(boothId: Long): List<PlacedItem> = withContext(io) { q.selectItems(boothId).executeAsList().map(::toItem) }
+
     suspend fun moveItem(id: Long, x: Int, y: Int) = withContext(io) { q.moveItem(x.toLong(), y.toLong(), id) }
 
     suspend fun rotateItem(id: Long) = withContext(io) {
@@ -110,7 +113,7 @@ class BoothRepository(
 
     // ---- versions ----
     fun versions(boothId: Long): Flow<List<LayoutVersion>> =
-        q.selectVersions(boothId).asFlow().mapToList(io).map { it.map(::toVersion) }
+        q.selectVersions(boothId).asFlow().mapToList(io).map { rows -> rows.mapNotNull { runCatching { toVersion(it) }.getOrNull() } }
 
     suspend fun saveVersion(boothId: Long, label: String, now: Long): Long = withContext(io) {
         q.transactionWithResult {

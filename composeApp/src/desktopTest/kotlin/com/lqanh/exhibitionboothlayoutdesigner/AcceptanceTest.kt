@@ -9,6 +9,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -49,7 +50,7 @@ class AcceptanceTest {
     // Disabled: runComposeUiTest drives Compose from the JUnit thread while Compose Desktop's snapshot manager
     // runs on the Swing thread; with navigation animations this deadlocks intermittently (and on the Swing
     // thread it cannot reach idle). Scenario logic is covered by ChecklistTest/BoothRepositoryTest and screens
-    // by ScreenRenderTest. Run manually with -Dacceptance.ui=true.
+    // by ScreenRenderTest. Run manually with: .\gradlew.bat :composeApp:desktopTest -Pacceptance.ui=true --tests "*AcceptanceTest*"
     @Test fun essayScenarios() {
         if (System.getProperty("acceptance.ui") != "true") return
         essayScenariosBody()
@@ -64,14 +65,14 @@ class AcceptanceTest {
 
         // Create booth 6m × 4m, grid 50cm, entrance bottom (defaults) via the UI
         onNodeWithText("Add booth", useUnmergedTree = true).performClick()
-        onNodeWithText("Create booth", useUnmergedTree = true).performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Tap to add equipment", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Create booth", substring = true, useUnmergedTree = true).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Equipment library", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         val boothId = runBlocking { repo.booths().first().single().id }
         val tableId = runBlocking { repo.types(boothId).first().first { it.category == Category.TABLE }.id }
 
         // ---- Scenario 1: blocked entrance → fix → checklist ----
-        onNodeWithText("Table 4/4", useUnmergedTree = true).performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Table 3/4", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithContentDescription("Add Table, 4 of 4 left").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithContentDescription("Add Table, 3 of 4 left").fetchSemanticsNodes().isNotEmpty() }
         val table1 = runBlocking { repo.items(boothId).first().single().id }
         runBlocking { repo.moveItem(table1, 5, 6) } // drop the table onto the entrance (drag is covered by LayoutCanvasInputTest)
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Table #1 blocks the entrance", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
@@ -82,9 +83,10 @@ class AcceptanceTest {
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Layout is valid", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         onRoot().save("acceptance-1b-fixed")
 
-        onNodeWithText("Table 3/4", useUnmergedTree = true).performClick()
-        onNodeWithText("Table 2/4", useUnmergedTree = true).performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Table 1/4", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithContentDescription("Add Table, 3 of 4 left").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithContentDescription("Add Table, 2 of 4 left").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithContentDescription("Add Table, 2 of 4 left").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithContentDescription("Add Table, 1 of 4 left").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithContentDescription("Checklist", useUnmergedTree = true).performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Setup checklist", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("0 / 3 items", useUnmergedTree = true).assertExistsCompat()
@@ -96,8 +98,8 @@ class AcceptanceTest {
         onRoot().save("acceptance-2a-checklist-3-tables")
 
         onNodeWithContentDescription("Back", useUnmergedTree = true).performClick()
-        onNodeWithText("Table 1/4", useUnmergedTree = true).performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Table 0/4", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithContentDescription("Add Table, 1 of 4 left").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithContentDescription("Add Table, 0 of 4 left").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithContentDescription("Checklist", useUnmergedTree = true).performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("2 / 4 items", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         onRoot().save("acceptance-2b-checklist-4-tables")
