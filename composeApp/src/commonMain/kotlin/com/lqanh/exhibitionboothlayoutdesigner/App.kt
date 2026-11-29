@@ -6,7 +6,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -14,9 +13,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
@@ -26,6 +26,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.lqanh.exhibitionboothlayoutdesigner.data.BoothRepository
+import com.lqanh.exhibitionboothlayoutdesigner.ui.AppTheme
 import com.lqanh.exhibitionboothlayoutdesigner.ui.BoothListScreen
 import com.lqanh.exhibitionboothlayoutdesigner.ui.BoothSetupScreen
 import com.lqanh.exhibitionboothlayoutdesigner.ui.BoothUiState
@@ -38,12 +39,6 @@ import com.lqanh.exhibitionboothlayoutdesigner.ui.NewBoothDefaults
 import com.lqanh.exhibitionboothlayoutdesigner.ui.VersionsScreen
 import kotlinx.coroutines.launch
 
-private val AppColors = lightColorScheme(
-    primary = Color(0xFF1565C0),
-    secondary = Color(0xFF00897B),
-    error = Color(0xFFD32F2F),
-)
-
 /** Holds one BoothViewModel per booth so all screens of a booth share it. */
 private class BoothVmOwner : ViewModelStoreOwner {
     override val viewModelStore = ViewModelStore()
@@ -51,10 +46,17 @@ private class BoothVmOwner : ViewModelStoreOwner {
 
 @Composable
 fun App(repo: BoothRepository) {
-    MaterialTheme(colorScheme = AppColors) {
-        Surface(Modifier.fillMaxSize()) {
+    AppTheme {
+        Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent) {
             val nav = rememberNavController()
-            val vmOwner = remember { BoothVmOwner() }
+            // Prefer the platform owner (Android Activity survives rotation); fall back to our own store.
+            val platformOwner = LocalViewModelStoreOwner.current
+            val vmOwner = platformOwner ?: remember { BoothVmOwner() }
+            fun go(route: String) = nav.navigate(route) { launchSingleTop = true }
+            // Pop only from the screen that is on top, so a double tap can't pop twice.
+            fun NavBackStackEntry.back() {
+                if (lifecycle.currentState == Lifecycle.State.RESUMED) nav.popBackStack()
+            }
             val scope = rememberCoroutineScope()
 
             @Composable
@@ -67,12 +69,12 @@ fun App(repo: BoothRepository) {
 
             NavHost(nav, startDestination = "booths") {
                 composable("booths") {
-                    BoothListScreen(repo, onOpen = { nav.navigate("booth/$it/editor") }, onNew = { nav.navigate("booth/0/setup") })
+                    BoothListScreen(repo, onOpen = { go("booth/$it/editor") }, onNew = { go("booth/0/setup") })
                 }
                 composable("booth/{id}/setup", arguments = idArg) { entry ->
                     val id = entry.arguments?.getLong("id") ?: 0L
                     if (id == 0L) {
-                        BoothSetupScreen(NewBoothDefaults, isNew = true, onBack = { nav.popBackStack() }) { b ->
+                        BoothSetupScreen(NewBoothDefaults, isNew = true, onBack = { entry.back() }) { b ->
                             scope.launch {
                                 val newId = repo.createBooth(b)
                                 nav.navigate("booth/$newId/editor") { popUpTo("booths") }
@@ -81,8 +83,8 @@ fun App(repo: BoothRepository) {
                     } else {
                         val vm = boothVm(entry)
                         WhenLoaded(vm) { s ->
-                            BoothSetupScreen(s.booth!!, isNew = false, onBack = { nav.popBackStack() }) { b ->
-                                vm.updateBooth(b); nav.popBackStack()
+                            BoothSetupScreen(s.booth!!, isNew = false, onBack = { entry.back() }) { b ->
+                                vm.updateBooth(b); entry.back()
                             }
                         }
                     }
@@ -93,7 +95,7 @@ fun App(repo: BoothRepository) {
                         CatalogScreen(
                             types = s.types,
                             placedCount = s.items.groupingBy { it.typeId }.eachCount(),
-                            onBack = { nav.popBackStack() },
+                            onBack = { entry.back() },
                             onSave = vm::saveType,
                             onDelete = vm::deleteType,
                         )
@@ -102,7 +104,7 @@ fun App(repo: BoothRepository) {
                 composable("booth/{id}/checklist", arguments = idArg) { entry ->
                     val vm = boothVm(entry)
                     WhenLoaded(vm) { s ->
-                        ChecklistScreen(s.checklist, s.issues, onBack = { nav.popBackStack() }, onSetInstalled = vm::setInstalled)
+                        ChecklistScreen(s.checklist, s.issues, onBack = { entry.back() }, onSetInstalled = vm::setInstalled)
                     }
                 }
                 composable("booth/{id}/versions", arguments = idArg) { entry ->
@@ -110,9 +112,9 @@ fun App(repo: BoothRepository) {
                     WhenLoaded(vm) { s ->
                         VersionsScreen(
                             s.versions, s.types,
-                            onBack = { nav.popBackStack() },
+                            onBack = { entry.back() },
                             onSave = { label -> vm.saveVersion(label, nowMillis()) },
-                            onRestore = { id -> vm.restoreVersion(id); nav.popBackStack() },
+                            onRestore = { id -> vm.restoreVersion(id); entry.back() },
                         )
                     }
                 }
@@ -121,13 +123,14 @@ fun App(repo: BoothRepository) {
                     WhenLoaded(vm) { s ->
                         EditorScreen(
                             s,
-                            onBack = { nav.popBackStack() },
-                            onOpen = { screen -> nav.navigate("booth/${vm.boothId}/$screen") },
+                            onBack = { entry.back() },
+                            onOpen = { screen -> go("booth/${vm.boothId}/$screen") },
                             onAdd = vm::addItem,
                             onMove = vm::moveItem,
                             onRotate = vm::rotateItem,
                             onRemove = vm::removeItem,
                             onSaveVersion = { label -> vm.saveVersion(label, nowMillis()) },
+                            onMoveInside = vm::moveInside,
                         )
                     }
                 }

@@ -1,6 +1,5 @@
 package com.lqanh.exhibitionboothlayoutdesigner.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,12 +12,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -37,6 +37,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.lqanh.exhibitionboothlayoutdesigner.domain.Category
 import com.lqanh.exhibitionboothlayoutdesigner.domain.EquipmentType
@@ -53,11 +55,13 @@ fun CatalogScreen(
     var deleting by remember { mutableStateOf<EquipmentType?>(null) }
 
     Scaffold(
-        topBar = { BackTopBar("Danh mục thiết bị", onBack) },
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        topBar = { BackTopBar("Danh mục thiết bị", onBack, subtitle = "${types.size} loại · chạm để sửa") },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { editing = EquipmentType(boothId = 0, name = "", category = Category.TABLE, widthCm = 100, depthCm = 50, availableQty = 1) },
                 icon = { Icon(Icons.Default.Add, null) }, text = { Text("Thêm thiết bị") },
+                containerColor = MaterialTheme.colorScheme.primary, contentColor = Color.White,
             )
         },
     ) { padding ->
@@ -68,19 +72,29 @@ fun CatalogScreen(
         ) {
             items(types, key = { it.id }) { t ->
                 val placed = placedCount[t.id] ?: 0
-                Card(Modifier.fillMaxWidth().clickable { editing = t }) {
-                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(28.dp).background(t.category.color(), RoundedCornerShape(6.dp)))
-                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                            Text(t.name, style = MaterialTheme.typography.titleMedium)
-                            Text("${t.category.label()} · ${t.widthCm}×${t.depthCm} cm", style = MaterialTheme.typography.bodySmall)
+                val over = placed > t.availableQty
+                Card(
+                    Modifier.fillMaxWidth().clickable { editing = t },
+                    colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.lerp(Color.White, t.category.color(), 0.07f)),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, t.category.color().copy(alpha = 0.25f)),
+                    elevation = CardDefaults.cardElevation(1.dp),
+                ) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CategoryBadge(t.category, size = 44.dp)
+                        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                            Text(t.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text("${t.category.label()} · ${t.widthCm} × ${t.depthCm} cm", style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("Có sẵn: ${t.availableQty}", style = MaterialTheme.typography.bodyMedium)
-                            Text("Đã đặt: $placed", style = MaterialTheme.typography.bodySmall,
-                                color = if (placed > t.availableQty) ErrorRed else MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("$placed / ${t.availableQty}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                                color = if (over) ErrorRed else MaterialTheme.colorScheme.onSurface)
+                            Text(if (over) "vượt ${placed - t.availableQty}" else "đặt / có", style = MaterialTheme.typography.labelSmall,
+                                color = if (over) ErrorRed else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        IconButton(onClick = { deleting = t }) { Icon(Icons.Default.Delete, "Xoá") }
+                        IconButton(onClick = { deleting = t }) {
+                            Icon(Icons.Default.DeleteOutline, "Xoá", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }
@@ -95,8 +109,11 @@ fun CatalogScreen(
         AlertDialog(
             onDismissRequest = { deleting = null },
             title = { Text("Xoá \"${t.name}\"?") },
-            text = { Text(if (placed > 0) "Sẽ xoá $placed vật thể đã đặt trong layout và tiến độ lắp của loại này." else "Loại thiết bị này chưa được đặt trong layout.") },
-            confirmButton = { TextButton(onClick = { onDelete(t.id); deleting = null }) { Text("Xoá") } },
+            text = {
+                Text(if (placed > 0) "Sẽ xoá $placed thiết bị đã đặt trong layout và tiến độ lắp của loại này."
+                else "Loại thiết bị này chưa được đặt trong layout.")
+            },
+            confirmButton = { TextButton(onClick = { onDelete(t.id); deleting = null }) { Text("Xoá", color = ErrorRed) } },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("Huỷ") } },
         )
     }
@@ -119,23 +136,29 @@ private fun TypeDialog(initial: EquipmentType, onDismiss: () -> Unit, onSave: (E
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        icon = { CategoryBadge(category, size = 40.dp) },
         title = { Text(if (initial.id == 0L) "Thêm thiết bị" else "Sửa thiết bị") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(name, { name = it }, label = { Text("Tên") }, singleLine = true)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(name, { name = it }, label = { Text("Tên") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Box {
-                    OutlinedButton(onClick = { menu = true }) { Text("Loại: ${category.label()}") }
+                    OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(category.icon(), null, Modifier.size(18.dp))
+                        Text("  Loại: ${category.label()}", Modifier.weight(1f))
+                        Icon(Icons.Default.ArrowDropDown, null)
+                    }
                     DropdownMenu(menu, onDismissRequest = { menu = false }) {
                         Category.entries.forEach { c ->
-                            DropdownMenuItem(text = { Text(c.label()) }, onClick = { category = c; menu = false })
+                            DropdownMenuItem(text = { Text(c.label()) }, leadingIcon = { CategoryBadge(c, size = 24.dp) },
+                                onClick = { category = c; menu = false })
                         }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NumberField("Rộng (cm)", width, { width = it }, Modifier.weight(1f))
-                    NumberField("Sâu (cm)", depth, { depth = it }, Modifier.weight(1f))
+                    NumberField("Rộng", width, { width = it }, Modifier.weight(1f), suffix = "cm")
+                    NumberField("Sâu", depth, { depth = it }, Modifier.weight(1f), suffix = "cm")
                 }
-                NumberField("Số lượng có sẵn", qty, { qty = it })
+                NumberField("Số lượng có sẵn", qty, { qty = it }, Modifier.fillMaxWidth())
                 errors.forEach { Text("• $it", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         },

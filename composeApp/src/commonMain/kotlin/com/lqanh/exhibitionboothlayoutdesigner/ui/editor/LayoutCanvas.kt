@@ -12,11 +12,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -32,12 +34,23 @@ import com.lqanh.exhibitionboothlayoutdesigner.domain.entranceZone
 import com.lqanh.exhibitionboothlayoutdesigner.domain.itemRect
 import com.lqanh.exhibitionboothlayoutdesigner.domain.rows
 import com.lqanh.exhibitionboothlayoutdesigner.ui.ErrorRed
-import com.lqanh.exhibitionboothlayoutdesigner.ui.color
 import com.lqanh.exhibitionboothlayoutdesigner.ui.drawEntrance
-import com.lqanh.exhibitionboothlayoutdesigner.ui.drawGrid
-import com.lqanh.exhibitionboothlayoutdesigner.ui.drawItemBox
+import com.lqanh.exhibitionboothlayoutdesigner.ui.drawFloor
+import com.lqanh.exhibitionboothlayoutdesigner.ui.drawItem
+import com.lqanh.exhibitionboothlayoutdesigner.ui.rememberCategoryIcons
 
 private data class Drag(val id: Long, val total: Offset)
+
+/**
+ * Where a dragged item lands: snapped to the nearest cell and kept inside the booth, so a drag can
+ * never lose an item off-canvas. (Items can still be out of bounds after the booth is shrunk —
+ * validation flags those, and dragging one moves it back inside.)
+ */
+internal fun dropTarget(r: Rect, total: Offset, cell: Float, cols: Int, rows: Int): Pair<Int, Int> {
+    val x = r.x + snapCell(total.x, cell)
+    val y = r.y + snapCell(total.y, cell)
+    return x.coerceIn(0, maxOf(0, cols - r.w)) to y.coerceIn(0, maxOf(0, rows - r.h))
+}
 
 @Composable
 fun LayoutCanvas(
@@ -59,6 +72,7 @@ fun LayoutCanvas(
     val blocked = issues.any { it.type == IssueType.BLOCKED_ENTRANCE }
     val primary = MaterialTheme.colorScheme.primary
     val measurer = rememberTextMeasurer()
+    val icons = rememberCategoryIcons()
 
     var drag by remember { mutableStateOf<Drag?>(null) }
     val currentRects by rememberUpdatedState(rects)
@@ -76,6 +90,7 @@ fun LayoutCanvas(
     Canvas(
         modifier
             .aspectRatio(cols.toFloat() / rows)
+            .clipToBounds()
             .pointerInput(Unit) {
                 detectTapGestures { pos ->
                     val cell = cellSizePx(size.width.toFloat(), size.height.toFloat(), currentCols, currentRows)
@@ -94,9 +109,8 @@ fun LayoutCanvas(
                     },
                     onDragEnd = {
                         drag?.let { d ->
-                            currentRects.firstOrNull { it.first.id == d.id }?.let { (item, _) ->
-                                val nx = item.x + snapCell(d.total.x, cell)
-                                val ny = item.y + snapCell(d.total.y, cell)
+                            currentRects.firstOrNull { it.first.id == d.id }?.let { (item, r) ->
+                                val (nx, ny) = dropTarget(r, d.total, cell, currentCols, currentRows)
                                 if (nx != item.x || ny != item.y) move(item.id, nx, ny)
                             }
                         }
@@ -107,41 +121,46 @@ fun LayoutCanvas(
             },
     ) {
         val cell = cellSizePx(size.width, size.height, cols, rows)
-        drawGrid(cols, rows, cell)
-        drawEntrance(entranceZone(booth), cell, blocked)
+        val zone = entranceZone(booth)
+        drawFloor(cols, rows, cell, zone, booth.entranceSide)
+        drawEntrance(zone, cell, blocked, measurer)
 
         rects.forEach { (item, r) ->
             val type = byId.getValue(item.typeId)
             val dragging = drag?.id == item.id
             val border = when {
-                item.id == selectedId -> primary
                 item.id in errorIds -> ErrorRed
+                item.id == selectedId -> primary
                 else -> null
             }
-            drawItemBox(r, cell, type.category.color().copy(alpha = if (dragging) 0.35f else 0.9f), border,
-                borderWidth = if (item.id == selectedId) 6f else 4f)
-            if (item.id in errorIds && item.id == selectedId) {
-                drawItemBox(r, cell, Color.Transparent, ErrorRed, 2f)
+            drawItem(r, cell, type.category, icons[type.category], alpha = if (dragging) 0.35f else 1f,
+                border = border, borderWidth = if (item.id == selectedId || item.id in errorIds) 5f else 3f)
+            if (item.id == selectedId && item.id in errorIds) {
+                // selected + in error: outer primary ring around the red border
+                drawItem(r.copy(), cell, type.category, null, alpha = 0f, border = primary, borderWidth = 2f)
             }
-            val label = labels[item.id] ?: type.name
-            val maxW = (r.w * cell - 4).toInt().coerceAtLeast(1)
-            val layout = measurer.measure(
-                label,
-                TextStyle(color = Color.White, fontSize = (cell * 0.28f).coerceIn(9f, 16f).sp),
-                maxLines = 2, overflow = TextOverflow.Ellipsis,
-                constraints = Constraints(maxWidth = maxW),
-            )
-            drawText(layout, topLeft = Offset(
-                r.x * cell + (r.w * cell - layout.size.width) / 2,
-                r.y * cell + (r.h * cell - layout.size.height) / 2,
-            ))
+            // name label on tiles tall enough to fit it under the icon
+            if (r.h * cell >= 56f && r.w * cell >= 44f) {
+                val label = labels[item.id] ?: type.name
+                val layout = measurer.measure(
+                    label,
+                    TextStyle(color = Color.White, fontSize = (cell * 0.2f).coerceIn(8f, 12f).sp, fontWeight = FontWeight.Medium),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    constraints = Constraints(maxWidth = (r.w * cell - 8).toInt().coerceAtLeast(1)),
+                )
+                drawText(layout, topLeft = Offset(
+                    r.x * cell + (r.w * cell - layout.size.width) / 2,
+                    (r.y + r.h) * cell - layout.size.height - cell * 0.14f,
+                ))
+            }
         }
 
         drag?.let { d ->
-            rects.firstOrNull { it.first.id == d.id }?.let { (_, r) ->
-                val ghost = Rect(r.x + snapCell(d.total.x, cell), r.y + snapCell(d.total.y, cell), r.w, r.h)
-                val type = byId.getValue(items.first { it.id == d.id }.typeId)
-                drawItemBox(ghost, cell, type.category.color().copy(alpha = 0.6f), primary, 4f)
+            rects.firstOrNull { it.first.id == d.id }?.let { (item, r) ->
+                val (gx, gy) = dropTarget(r, d.total, cell, cols, rows)
+                val type = byId.getValue(item.typeId)
+                drawItem(Rect(gx, gy, r.w, r.h), cell, type.category, icons[type.category], alpha = 0.75f,
+                    border = primary, borderWidth = 4f)
             }
         }
     }

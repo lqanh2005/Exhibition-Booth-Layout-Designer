@@ -33,7 +33,7 @@ class LayoutCanvasInputTest {
         render(t * 1_000_000)
     }
 
-    @Test fun dragSnapsToNearestCell() {
+    @Test fun dragSnapsToNearestCell() = com.lqanh.exhibitionboothlayoutdesigner.ui.onEdt {
         var moved: Triple<Long, Int, Int>? = null
         scene({}, { id, x, y -> moved = Triple(id, x, y) }).use { s ->
             s.render(0)
@@ -45,7 +45,19 @@ class LayoutCanvasInputTest {
         assertEquals(Triple(1L, 3, 2), moved)
     }
 
-    @Test fun tapSelectsItemOrClears() {
+    @Test fun dragPastEdgeKeepsItemInsideBooth() = com.lqanh.exhibitionboothlayoutdesigner.ui.onEdt {
+        var moved: Triple<Long, Int, Int>? = null
+        scene({}, { id, x, y -> moved = Triple(id, x, y) }).use { s ->
+            s.render(0)
+            s.event(PointerEventType.Press, 25f, 25f)
+            for (i in 1..20) s.event(PointerEventType.Move, 25f + 40f * i, 25f + 30f * i)
+            s.event(PointerEventType.Release, 825f, 625f)
+        }
+        // table is 3 × 2 cells on a 12 × 8 grid → furthest valid origin is (9, 6)
+        assertEquals(Triple(1L, 9, 6), moved)
+    }
+
+    @Test fun tapSelectsItemOrClears() = com.lqanh.exhibitionboothlayoutdesigner.ui.onEdt {
         val selections = mutableListOf<Long?>()
         scene({ selections += it }, { _, _, _ -> }).use { s ->
             s.render(0)

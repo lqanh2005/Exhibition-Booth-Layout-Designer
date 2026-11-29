@@ -63,6 +63,17 @@ class BoothViewModel(private val repo: BoothRepository, val boothId: Long) : Vie
     }
 
     fun moveItem(id: Long, x: Int, y: Int) = launch { repo.moveItem(id, x, y) }
+
+    /** Moves an item that ended up outside the booth (e.g. after shrinking it) to the first free cell. */
+    fun moveInside(id: Long) = launch {
+        val s = state.value
+        val booth = s.booth ?: return@launch
+        val item = s.items.firstOrNull { it.id == id } ?: return@launch
+        val type = s.types.firstOrNull { it.id == item.typeId } ?: return@launch
+        val (x, y) = firstFreeCell(booth, s.types.associateBy { it.id }, s.items.filter { it.id != id }, type)
+        repo.moveItem(id, x, y)
+        if (item.rotation != 0) repeat((360 - item.rotation) / 90) { repo.rotateItem(id) }
+    }
     fun rotateItem(id: Long) = launch { repo.rotateItem(id) }
     fun removeItem(id: Long) = launch { repo.removeItem(id) }
     fun setInstalled(typeId: Long, qty: Int) = launch { repo.setInstalled(boothId, typeId, qty) }

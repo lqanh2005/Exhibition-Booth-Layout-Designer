@@ -1,6 +1,6 @@
 package com.lqanh.exhibitionboothlayoutdesigner.ui.editor
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,21 +22,27 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.RotateRight
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.ZoomOutMap
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -53,16 +61,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lqanh.exhibitionboothlayoutdesigner.domain.Issue
+import com.lqanh.exhibitionboothlayoutdesigner.domain.IssueType
+import com.lqanh.exhibitionboothlayoutdesigner.domain.cols
+import com.lqanh.exhibitionboothlayoutdesigner.domain.rows
 import com.lqanh.exhibitionboothlayoutdesigner.ui.BackTopBar
 import com.lqanh.exhibitionboothlayoutdesigner.ui.BoothUiState
-import com.lqanh.exhibitionboothlayoutdesigner.ui.ErrorRed
-import com.lqanh.exhibitionboothlayoutdesigner.ui.SaveVersionDialog
+import com.lqanh.exhibitionboothlayoutdesigner.ui.CategoryBadge
+import com.lqanh.exhibitionboothlayoutdesigner.ui.TintChip
+import com.lqanh.exhibitionboothlayoutdesigner.ui.label
 import com.lqanh.exhibitionboothlayoutdesigner.ui.color
-
-private val OkGreen = Color(0xFF2E7D32)
+import androidx.compose.material.icons.filled.GridOn
+import androidx.compose.material.icons.filled.MeetingRoom
+import com.lqanh.exhibitionboothlayoutdesigner.ui.ErrorRed
+import com.lqanh.exhibitionboothlayoutdesigner.ui.Palette
+import com.lqanh.exhibitionboothlayoutdesigner.ui.SaveVersionDialog
+import com.lqanh.exhibitionboothlayoutdesigner.ui.metres
 
 @Composable
 fun EditorScreen(
@@ -75,16 +93,25 @@ fun EditorScreen(
     onRemove: (Long) -> Unit,
     onSaveVersion: (String) -> Unit,
     initialSelected: Long? = null,
+    onMoveInside: (Long) -> Unit = {},
 ) {
     val booth = s.booth ?: return
     var selected by remember { mutableStateOf(initialSelected) }
     var showSave by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
-    if (selected != null && s.items.none { it.id == selected }) selected = null
+    // Clear the selection only when an item we had seen is removed (a just-added id may not be in state yet).
+    var seenIds by remember { mutableStateOf(emptySet<Long>()) }
+    val ids = s.items.map { it.id }.toSet()
+    if (selected != null && selected in seenIds && selected !in ids) selected = null
+    seenIds = ids
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
-            BackTopBar(booth.name, onBack) {
+            BackTopBar(
+                booth.name, onBack,
+                subtitle = "${metres(booth.widthCm)} × ${metres(booth.depthCm)} · lưới ${booth.gridCm} cm · ${booth.cols}×${booth.rows} ô",
+            ) {
                 IconButton(onClick = { onOpen("checklist") }) { Icon(Icons.Default.Checklist, "Checklist") }
                 IconButton(onClick = { onOpen("versions") }) { Icon(Icons.Default.History, "Phiên bản") }
                 Box {
@@ -100,34 +127,47 @@ fun EditorScreen(
                 }
             }
         },
-        bottomBar = {
-            StockBar(s, onAdd = { typeId -> onAdd(typeId) { selected = it } })
-        },
+        bottomBar = { StockBar(s, onAdd = { typeId -> onAdd(typeId) { selected = it } }) },
     ) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
             val wide = maxWidth >= 840.dp
-            val canvas = @Composable { mod: Modifier ->
-                Column(mod.padding(12.dp)) {
-                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        LayoutCanvas(
-                            booth, s.types, s.items, s.issues, s.labels, selected,
-                            onSelect = { selected = it }, onMove = onMove,
-                        )
+            val board = @Composable { mod: Modifier ->
+                Card(
+                    mod.padding(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(1.dp),
+                ) {
+                    Column(Modifier.padding(14.dp)) {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (s.issues.isEmpty()) TintChip("Hợp lệ", Palette.Ok, Icons.Default.CheckCircle)
+                            else TintChip("${s.issues.size} lỗi", ErrorRed, Icons.Default.Warning)
+                            TintChip("${booth.cols}×${booth.rows} ô", Palette.Primary, Icons.Default.GridOn)
+                            TintChip("${s.items.size} thiết bị", Palette.Teal, Icons.Default.Inventory2)
+                            TintChip("Lối vào: cạnh ${booth.entranceSide.label().lowercase()}", Palette.Purple, Icons.Default.MeetingRoom)
+                        }
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            LayoutCanvas(
+                                booth, s.types, s.items, s.issues, s.labels, selected,
+                                onSelect = { selected = it }, onMove = onMove,
+                            )
+                        }
+                        HorizontalDivider(Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                        SelectionBar(s, selected, onRotate, onRemove, onMoveInside)
                     }
-                    SelectionBar(s, selected, onRotate, onRemove)
                 }
             }
             if (wide) {
                 Row(Modifier.fillMaxSize()) {
-                    canvas(Modifier.weight(1f).fillMaxHeight())
-                    IssuePanel(s.issues, s.labels, alwaysOpen = true, onPick = { selected = it },
-                        modifier = Modifier.width(320.dp).fillMaxHeight().padding(12.dp))
+                    board(Modifier.weight(1f).fillMaxHeight())
+                    IssuePanel(s.issues, alwaysOpen = true, onPick = { selected = it },
+                        modifier = Modifier.width(320.dp).fillMaxHeight().padding(top = 12.dp, end = 12.dp, bottom = 12.dp))
                 }
             } else {
                 Column(Modifier.fillMaxSize()) {
-                    canvas(Modifier.weight(1f).fillMaxWidth())
-                    IssuePanel(s.issues, s.labels, alwaysOpen = false, onPick = { selected = it },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))
+                    board(Modifier.weight(1f).fillMaxWidth())
+                    IssuePanel(s.issues, alwaysOpen = false, onPick = { selected = it },
+                        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp))
                 }
             }
         }
@@ -139,23 +179,42 @@ fun EditorScreen(
 }
 
 @Composable
-private fun SelectionBar(s: BoothUiState, selected: Long?, onRotate: (Long) -> Unit, onRemove: (Long) -> Unit) {
-    val id = selected
+private fun SelectionBar(
+    s: BoothUiState,
+    selected: Long?,
+    onRotate: (Long) -> Unit,
+    onRemove: (Long) -> Unit,
+    onMoveInside: (Long) -> Unit,
+) {
+    val item = selected?.let { id -> s.items.firstOrNull { it.id == id } }
+    val type = item?.let { i -> s.types.firstOrNull { it.id == i.typeId } }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(top = 8.dp),
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(top = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (id == null) {
-            Text("Bấm chip bên dưới để thêm vật thể · Chạm để chọn · Kéo để di chuyển",
+        if (item == null || type == null) {
+            Icon(Icons.Default.TouchApp, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            Text("Chọn thiết bị ở thanh dưới để thêm · chạm để chọn · kéo để di chuyển",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            Text(s.labels[id] ?: "", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            FilledTonalButton(onClick = { onRotate(id) }) {
-                Icon(Icons.AutoMirrored.Filled.RotateRight, null); Text(" Xoay 90°")
+            val outside = s.issues.any { it.type == IssueType.OUT_OF_BOUNDS && item.id in it.itemIds }
+            CategoryBadge(type.category, size = 32.dp)
+            Column(Modifier.weight(1f)) {
+                Text(s.labels[item.id] ?: type.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text("${type.widthCm}×${type.depthCm} cm · xoay ${item.rotation}°", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            OutlinedButton(onClick = { onRemove(id) }) {
-                Icon(Icons.Default.Delete, null, tint = ErrorRed); Text(" Xoá", color = ErrorRed)
+            if (outside) {
+                FilledTonalButton(onClick = { onMoveInside(item.id) }) {
+                    Icon(Icons.Default.ZoomOutMap, null, Modifier.size(18.dp)); Text(" Đưa vào")
+                }
+            }
+            FilledTonalButton(onClick = { onRotate(item.id) }) {
+                Icon(Icons.AutoMirrored.Filled.RotateRight, null, Modifier.size(18.dp)); Text(" Xoay")
+            }
+            OutlinedButton(onClick = { onRemove(item.id) }, border = BorderStroke(1.dp, ErrorRed.copy(alpha = 0.5f))) {
+                Icon(Icons.Default.Delete, null, Modifier.size(18.dp), tint = ErrorRed); Text(" Xoá", color = ErrorRed)
             }
         }
     }
@@ -163,63 +222,92 @@ private fun SelectionBar(s: BoothUiState, selected: Long?, onRotate: (Long) -> U
 
 @Composable
 private fun StockBar(s: BoothUiState, onAdd: (Long) -> Unit) {
-    Surface(tonalElevation = 3.dp) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
-            Text("Thêm vật thể · còn lại / có sẵn", style = MaterialTheme.typography.labelMedium)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Inventory2, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                Text("Thêm thiết bị", Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.weight(1f))
+                Text("còn lại / có sẵn", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 s.types.forEach { t ->
                     val left = s.stock[t.id] ?: t.availableQty
-                    AssistChip(
+                    val over = left < 0
+                    val out = left == 0
+                    val c = t.category.color()
+                    Surface(
                         onClick = { onAdd(t.id) },
-                        label = {
-                            Text("${t.name} $left/${t.availableQty}",
-                                color = if (left < 0) ErrorRed else MaterialTheme.colorScheme.onSurface,
-                                fontWeight = if (left <= 0) FontWeight.Bold else FontWeight.Normal)
-                        },
-                        leadingIcon = { Box(Modifier.size(14.dp).background(t.category.color(), RoundedCornerShape(3.dp))) },
-                        border = if (left < 0) AssistChipDefaults.assistChipBorder(true, borderColor = ErrorRed) else AssistChipDefaults.assistChipBorder(true),
-                    )
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (over) Palette.ErrorBg else c.copy(alpha = 0.10f),
+                        border = BorderStroke(1.dp, if (over) ErrorRed else c.copy(alpha = 0.45f)),
+                    ) {
+                        Row(Modifier.padding(start = 6.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            CategoryBadge(t.category, size = 28.dp)
+                            Column(Modifier.padding(start = 8.dp)) {
+                                Text("${t.name} $left/${t.availableQty}", style = MaterialTheme.typography.labelLarge,
+                                    color = when { over -> ErrorRed; out -> MaterialTheme.colorScheme.onSurfaceVariant; else -> MaterialTheme.colorScheme.onSurface },
+                                    fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 }
 
+private fun IssueType.icon(): ImageVector = when (this) {
+    IssueType.OVERLAP -> Icons.Default.ContentCopy
+    IssueType.BLOCKED_ENTRANCE -> Icons.Default.Block
+    IssueType.OUT_OF_BOUNDS -> Icons.Default.OpenWith
+    IssueType.OVER_STOCK -> Icons.Default.Inventory2
+}
+
 @Composable
-private fun IssuePanel(
-    issues: List<Issue>,
-    labels: Map<Long, String>,
-    alwaysOpen: Boolean,
-    onPick: (Long) -> Unit,
-    modifier: Modifier = Modifier,
-) {
+private fun IssuePanel(issues: List<Issue>, alwaysOpen: Boolean, onPick: (Long) -> Unit, modifier: Modifier = Modifier) {
     var open by rememberSaveable { mutableStateOf(true) }
     val ok = issues.isEmpty()
     Card(
         modifier,
-        colors = CardDefaults.cardColors(containerColor = if (ok) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)),
+        colors = CardDefaults.cardColors(containerColor = if (ok) Palette.OkBg else Palette.ErrorBg),
+        border = BorderStroke(1.dp, (if (ok) Palette.Ok else ErrorRed).copy(alpha = 0.25f)),
     ) {
         Row(
-            Modifier.fillMaxWidth().clickable(enabled = !alwaysOpen && !ok) { open = !open }.padding(12.dp),
+            Modifier.fillMaxWidth().clickable(enabled = !alwaysOpen && !ok) { open = !open }.padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Icon(if (ok) Icons.Default.CheckCircle else Icons.Default.Warning, null,
+                tint = if (ok) Palette.Ok else ErrorRed, modifier = Modifier.size(20.dp))
             Text(
-                if (ok) "✓ Layout hợp lệ" else "⚠ ${issues.size} lỗi",
-                color = if (ok) OkGreen else ErrorRed, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f),
+                if (ok) "Layout hợp lệ" else "${issues.size} lỗi cần sửa",
+                color = if (ok) Palette.Ok else ErrorRed, fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f).padding(start = 8.dp),
             )
-            if (!alwaysOpen && !ok) Icon(if (open) Icons.Default.ExpandMore else Icons.Default.ExpandLess, null)
+            if (!alwaysOpen && !ok) Icon(if (open) Icons.Default.ExpandMore else Icons.Default.ExpandLess, null, tint = ErrorRed)
+        }
+        if (ok && alwaysOpen) {
+            Text("Không có chồng lấn, lối vào thông thoáng, mọi thiết bị nằm trong gian hàng và đủ số lượng.",
+                Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                style = MaterialTheme.typography.bodySmall, color = Palette.Ok)
         }
         if (!ok && (open || alwaysOpen)) {
-            HorizontalDivider()
-            Column(Modifier.heightIn(max = if (alwaysOpen) 2000.dp else 140.dp).verticalScroll(rememberScrollState())) {
+            Column(Modifier.heightIn(max = if (alwaysOpen) 2000.dp else 132.dp).verticalScroll(rememberScrollState())) {
                 issues.forEach { issue ->
-                    Text(
-                        "• ${issue.message}",
+                    Row(
                         Modifier.fillMaxWidth().clickable { issue.itemIds.minOrNull()?.let(onPick) }
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(issue.type.icon(), null, tint = ErrorRed.copy(alpha = 0.8f), modifier = Modifier.size(16.dp))
+                        Text(issue.message, Modifier.padding(start = 10.dp), style = MaterialTheme.typography.bodyMedium,
+                            color = Color(0xFF5A1E1E), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
                 }
+                Spacer(Modifier.size(6.dp))
             }
         }
     }

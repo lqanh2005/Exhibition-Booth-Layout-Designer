@@ -16,7 +16,7 @@ object Screenshots {
     val dir = File("build/screenshots").apply { mkdirs() }
 
     fun scene(width: Int = 1100, height: Int = 760, content: @Composable () -> Unit) =
-        ImageComposeScene(width, height, Density(1.25f), content = content)
+        ImageComposeScene(width, height, Density(1.25f)) { AppTheme(content) }
 
     fun ImageComposeScene.save(name: String, frames: Int = 3) {
         repeat(frames) { render(it * 100_000_000L) }
@@ -25,7 +25,7 @@ object Screenshots {
     }
 
     fun shot(name: String, width: Int = 1100, height: Int = 760, content: @Composable () -> Unit) =
-        scene(width, height, content).use { it.save(name) }
+        onEdt { scene(width, height, content).use { it.save(name) } }
 
     fun memoryRepo(): BoothRepository {
         val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, Properties().apply { put("foreign_keys", "true") })

@@ -1,24 +1,26 @@
 package com.lqanh.exhibitionboothlayoutdesigner.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalIconButton
@@ -36,15 +38,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lqanh.exhibitionboothlayoutdesigner.domain.ChecklistRow
 import com.lqanh.exhibitionboothlayoutdesigner.domain.Issue
-
-private val DoneGreen = Color(0xFF2E7D32)
 
 @Composable
 fun ChecklistScreen(
@@ -55,30 +55,53 @@ fun ChecklistScreen(
 ) {
     val required = rows.sumOf { it.required }
     val done = rows.sumOf { minOf(it.installed, it.required) }
+    val surplus = rows.sumOf { it.surplus }
 
-    Scaffold(topBar = { BackTopBar("Checklist lắp đặt", onBack) }) { padding ->
+    Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        topBar = { BackTopBar("Checklist lắp đặt", onBack, subtitle = "Tự cập nhật theo layout hiện tại") },
+    ) { padding ->
         LazyColumn(
-            Modifier.fillMaxSize().padding(padding),
+            Modifier.fillMaxSize().padding(padding).keyboardPadding(),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (issues.isNotEmpty()) item {
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE))) {
-                    Text("⚠ Layout đang có ${issues.size} lỗi — kiểm tra trước khi lắp",
-                        Modifier.padding(12.dp), color = ErrorRed, fontWeight = FontWeight.Bold)
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Palette.ErrorBg),
+                    border = BorderStroke(1.dp, ErrorRed.copy(alpha = 0.25f)),
+                ) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Warning, null, tint = ErrorRed, modifier = Modifier.size(20.dp))
+                        Text("Layout đang có ${issues.size} lỗi — kiểm tra trước khi lắp", Modifier.padding(start = 10.dp),
+                            color = ErrorRed, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
             item {
-                Column {
-                    Text("Tổng tiến độ: $done / $required vật thể", style = MaterialTheme.typography.titleMedium)
+                SectionCard(null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Tổng tiến độ", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("$done / $required thiết bị đã lắp", style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold)
+                        }
+                        val pct = if (required == 0) 0 else done * 100 / required
+                        Text("$pct%", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
+                            color = if (pct == 100 && surplus == 0) Palette.Ok else MaterialTheme.colorScheme.primary)
+                    }
                     LinearProgressIndicator(
                         progress = { if (required == 0) 0f else done.toFloat() / required },
-                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                        modifier = Modifier.fillMaxWidth().height(8.dp),
+                        color = if (done == required && required > 0) Palette.Ok else MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        drawStopIndicator = {},
                     )
                 }
             }
             if (rows.isEmpty()) item {
-                Text("Layout chưa có vật thể nào. Thêm vật thể trong trình chỉnh layout để tạo checklist.")
+                EmptyState(Icons.Default.Checklist, "Checklist trống",
+                    "Layout chưa có thiết bị nào. Thêm thiết bị trong trình chỉnh layout để tạo checklist.")
             }
             items(rows, key = { it.typeId }) { row -> ChecklistCard(row, onSetInstalled) }
         }
@@ -89,19 +112,40 @@ fun ChecklistScreen(
 private fun ChecklistCard(row: ChecklistRow, onSetInstalled: (Long, Int) -> Unit) {
     val complete = row.required > 0 && row.remaining == 0 && row.surplus == 0
     var text by remember { mutableStateOf(row.installed.toString()) }
-    LaunchedEffect(row.installed) { if (text.toIntOrNull() != row.installed) text = row.installed.toString() }
+    var focused by remember { mutableStateOf(false) }
+    LaunchedEffect(row.installed, focused) {
+        // keep the field in sync with stored value; don't fight the user while they are typing
+        if (!focused || text.toIntOrNull() != null) {
+            if (text.toIntOrNull() != row.installed) text = row.installed.toString()
+        }
+    }
 
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(18.dp).background(row.category.color(), RoundedCornerShape(4.dp)))
-                Text(row.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(start = 8.dp))
-                if (complete) Icon(Icons.Default.CheckCircle, "Hoàn tất", tint = DoneGreen)
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(1.dp),
+        border = when {
+            row.surplus > 0 -> BorderStroke(1.5.dp, ErrorRed.copy(alpha = 0.6f))
+            complete -> BorderStroke(1.5.dp, Palette.Ok.copy(alpha = 0.5f))
+            else -> null
+        },
+    ) {
+        Column {
+            Row(Modifier.fillMaxWidth().background(row.category.color().copy(alpha = 0.12f)).padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                CategoryBadge(row.category, size = 32.dp)
+                Text(row.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f).padding(start = 10.dp))
+                if (complete) {
+                    Icon(Icons.Default.CheckCircle, "Hoàn tất", tint = Palette.Ok)
+                    Text(" Đã đủ", color = Palette.Ok, style = MaterialTheme.typography.labelLarge)
+                }
             }
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Stat("Cần", row.required.toString(), Modifier.weight(1f))
-                Column(Modifier.weight(1.6f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Đã lắp", style = MaterialTheme.typography.labelMedium)
+            Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                StatPill("Cần", row.required.toString(), Modifier.weight(1f), valueColor = Palette.Primary)
+                Column(Modifier.weight(1.7f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Đã lắp", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         FilledTonalIconButton(onClick = { onSetInstalled(row.typeId, row.installed - 1) }, enabled = row.installed > 0) {
                             Icon(Icons.Default.Remove, "Bớt")
@@ -115,29 +159,28 @@ private fun ChecklistCard(row: ChecklistRow, onSetInstalled: (Long, Int) -> Unit
                                 }
                             },
                             singleLine = true,
-                            textStyle = MaterialTheme.typography.titleMedium.copy(textAlign = TextAlign.Center),
+                            textStyle = MaterialTheme.typography.titleMedium.copy(textAlign = TextAlign.Center, fontWeight = FontWeight.Bold),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.width(72.dp).padding(horizontal = 4.dp),
+                            modifier = Modifier.width(76.dp).padding(horizontal = 4.dp).onFocusChanged { focused = it.isFocused },
                         )
                         FilledTonalIconButton(onClick = { onSetInstalled(row.typeId, row.installed + 1) }) {
                             Icon(Icons.Default.Add, "Thêm")
                         }
                     }
                 }
-                Stat("Còn lại", row.remaining.toString(), Modifier.weight(1f),
-                    color = if (row.remaining == 0) DoneGreen else MaterialTheme.colorScheme.onSurface)
+                StatPill("Còn lại", row.remaining.toString(), Modifier.weight(1f),
+                    valueColor = if (row.remaining == 0) Palette.Ok else Palette.Orange)
             }
             if (row.surplus > 0) {
-                Text("Dư ${row.surplus} — cần tháo", color = ErrorRed, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Default.Warning, null, tint = ErrorRed, modifier = Modifier.size(18.dp))
+                    Text("Dư ${row.surplus} — cần tháo", Modifier.padding(start = 6.dp), color = ErrorRed, fontWeight = FontWeight.Bold)
+                }
+            }
             }
         }
-    }
-}
-
-@Composable
-private fun Stat(label: String, value: String, modifier: Modifier, color: Color = MaterialTheme.colorScheme.onSurface) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, style = MaterialTheme.typography.labelMedium)
-        Text(value, style = MaterialTheme.typography.headlineSmall, color = color, fontWeight = FontWeight.Bold)
     }
 }

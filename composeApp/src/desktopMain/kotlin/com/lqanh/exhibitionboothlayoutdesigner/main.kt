@@ -13,7 +13,7 @@ fun main() {
     application {
         Window(
             onCloseRequest = ::exitApplication,
-            title = "Exhibition Booth Layout Designer",
+            title = "Thiết kế gian hàng triển lãm",
             state = rememberWindowState(width = 1100.dp, height = 760.dp),
         ) {
             App(repo)
