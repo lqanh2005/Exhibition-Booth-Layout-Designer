@@ -31,6 +31,8 @@ import com.lqanh.exhibitionboothlayoutdesigner.ui.BoothSetupScreen
 import com.lqanh.exhibitionboothlayoutdesigner.ui.BoothUiState
 import com.lqanh.exhibitionboothlayoutdesigner.ui.BoothViewModel
 import com.lqanh.exhibitionboothlayoutdesigner.ui.CatalogScreen
+import com.lqanh.exhibitionboothlayoutdesigner.ui.editor.EditorScreen
+import com.lqanh.exhibitionboothlayoutdesigner.ui.nowMillis
 import com.lqanh.exhibitionboothlayoutdesigner.ui.NewBoothDefaults
 import kotlinx.coroutines.launch
 
@@ -96,7 +98,19 @@ fun App(repo: BoothRepository) {
                     }
                 }
                 composable("booth/{id}/editor", arguments = idArg) { entry ->
-                    WhenLoaded(boothVm(entry)) { Text("Trình chỉnh layout") }
+                    val vm = boothVm(entry)
+                    WhenLoaded(vm) { s ->
+                        EditorScreen(
+                            s,
+                            onBack = { nav.popBackStack() },
+                            onOpen = { screen -> nav.navigate("booth/${vm.boothId}/$screen") },
+                            onAdd = vm::addItem,
+                            onMove = vm::moveItem,
+                            onRotate = vm::rotateItem,
+                            onRemove = vm::removeItem,
+                            onSaveVersion = { label -> vm.saveVersion(label, nowMillis()) },
+                        )
+                    }
                 }
             }
         }

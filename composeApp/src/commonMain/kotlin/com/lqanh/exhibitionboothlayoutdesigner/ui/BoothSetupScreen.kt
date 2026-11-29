@@ -1,4 +1,4 @@
-﻿package com.lqanh.exhibitionboothlayoutdesigner.ui
+package com.lqanh.exhibitionboothlayoutdesigner.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column

@@ -1,4 +1,4 @@
-﻿package com.lqanh.exhibitionboothlayoutdesigner
+package com.lqanh.exhibitionboothlayoutdesigner
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity

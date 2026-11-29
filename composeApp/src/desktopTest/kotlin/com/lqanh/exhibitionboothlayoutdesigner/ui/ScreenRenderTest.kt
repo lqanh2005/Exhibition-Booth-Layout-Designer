@@ -1,6 +1,14 @@
 package com.lqanh.exhibitionboothlayoutdesigner.ui
 
+import androidx.compose.runtime.Composable
+import com.lqanh.exhibitionboothlayoutdesigner.domain.PlacedItem
+import com.lqanh.exhibitionboothlayoutdesigner.domain.buildChecklist
+import com.lqanh.exhibitionboothlayoutdesigner.domain.defaultCatalog
+import com.lqanh.exhibitionboothlayoutdesigner.domain.itemLabels
+import com.lqanh.exhibitionboothlayoutdesigner.domain.remainingStock
+import com.lqanh.exhibitionboothlayoutdesigner.domain.validate
 import com.lqanh.exhibitionboothlayoutdesigner.ui.Screenshots.shot
+import com.lqanh.exhibitionboothlayoutdesigner.ui.editor.EditorScreen
 import kotlin.test.Test
 
 /** Not assertions — renders screens to build/screenshots for manual review. */
@@ -15,7 +23,31 @@ class ScreenRenderTest {
         CatalogScreen(types, mapOf(1L to 5, 2L to 2), onBack = {}, onSave = {}, onDelete = {})
     }
 
-    @Test fun setupScreenError()= shot("setup-error") {
+    private fun state(items: List<PlacedItem>, installed: Map<Long, Int> = mapOf(1L to 2)): BoothUiState {
+        val booth = NewBoothDefaults.copy(id = 1, name = "Gian hàng CLB Robot")
+        val types = defaultCatalog(1).mapIndexed { i, t -> t.copy(id = i + 1L) }
+        return BoothUiState(
+            loaded = true, booth = booth, types = types, items = items,
+            issues = validate(booth, types, items), stock = remainingStock(types, items),
+            checklist = buildChecklist(types, items, installed), labels = itemLabels(types, items),
+        )
+    }
+
+    private val blockedItems = listOf(
+        PlacedItem(1, 1, 1, 5, 6, 0), PlacedItem(2, 1, 1, 0, 0, 0), PlacedItem(3, 1, 2, 1, 2, 0),
+        PlacedItem(4, 1, 4, 8, 0, 0), PlacedItem(5, 1, 5, 9, 3, 90),
+    )
+
+    private val fixedItems = blockedItems.map { if (it.id == 1L) it.copy(x = 3, y = 0) else it }
+
+    @Composable private fun editor(items: List<PlacedItem>, selected: Long? = null) =
+        EditorScreen(state(items), {}, {}, { _, _ -> }, { _, _, _ -> }, {}, {}, {}, initialSelected = selected)
+
+    @Test fun editorBlockedWide() = shot("editor-blocked-wide") { editor(blockedItems, selected = 1) }
+    @Test fun editorBlockedPhone() = shot("editor-blocked-phone", width = 480, height = 900) { editor(blockedItems) }
+    @Test fun editorFixedPhone() = shot("editor-fixed-phone", width = 480, height = 900) { editor(fixedItems) }
+
+    @Test fun setupScreenError() = shot("setup-error") {
         BoothSetupScreen(NewBoothDefaults.copy(entranceOffset = 11), isNew = true, onBack = {}, onSave = {})
     }
 }
