@@ -30,6 +30,7 @@ import com.lqanh.exhibitionboothlayoutdesigner.ui.BoothListScreen
 import com.lqanh.exhibitionboothlayoutdesigner.ui.BoothSetupScreen
 import com.lqanh.exhibitionboothlayoutdesigner.ui.BoothUiState
 import com.lqanh.exhibitionboothlayoutdesigner.ui.BoothViewModel
+import com.lqanh.exhibitionboothlayoutdesigner.ui.CatalogScreen
 import com.lqanh.exhibitionboothlayoutdesigner.ui.NewBoothDefaults
 import kotlinx.coroutines.launch
 
@@ -80,6 +81,18 @@ fun App(repo: BoothRepository) {
                                 vm.updateBooth(b); nav.popBackStack()
                             }
                         }
+                    }
+                }
+                composable("booth/{id}/catalog", arguments = idArg) { entry ->
+                    val vm = boothVm(entry)
+                    WhenLoaded(vm) { s ->
+                        CatalogScreen(
+                            types = s.types,
+                            placedCount = s.items.groupingBy { it.typeId }.eachCount(),
+                            onBack = { nav.popBackStack() },
+                            onSave = vm::saveType,
+                            onDelete = vm::deleteType,
+                        )
                     }
                 }
                 composable("booth/{id}/editor", arguments = idArg) { entry ->
