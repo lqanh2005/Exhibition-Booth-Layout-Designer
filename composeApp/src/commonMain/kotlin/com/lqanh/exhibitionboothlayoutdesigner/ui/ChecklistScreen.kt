@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -79,24 +80,36 @@ fun ChecklistScreen(
                 }
             }
             item {
-                SectionCard(null) {
+                val pct = if (required == 0) 0 else done * 100 / required
+                val finished = required > 0 && done == required && surplus == 0
+                HeroCard(if (finished) Gradients.Mint else Gradients.Ocean) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Tổng tiến độ", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("$done / $required thiết bị đã lắp", style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold)
+                        ProgressRing(if (required == 0) 0f else done.toFloat() / required, size = 104.dp) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("$pct%", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                                Text("hoàn thành", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelSmall)
+                            }
                         }
-                        val pct = if (required == 0) 0 else done * 100 / required
-                        Text("$pct%", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
-                            color = if (pct == 100 && surplus == 0) Palette.Ok else MaterialTheme.colorScheme.primary)
+                        Column(Modifier.weight(1f).padding(start = 18.dp)) {
+                            Text("Tổng tiến độ lắp đặt", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelLarge)
+                            Text("$done / $required thiết bị", color = Color.White, style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold)
+                            Text(
+                                when {
+                                    surplus > 0 -> "Có $surplus thiết bị dư cần tháo"
+                                    finished -> "Đã lắp đủ theo layout"
+                                    else -> "Còn ${required - done} thiết bị chưa lắp"
+                                },
+                                color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
                     }
-                    LinearProgressIndicator(
-                        progress = { if (required == 0) 0f else done.toFloat() / required },
-                        modifier = Modifier.fillMaxWidth().height(8.dp),
-                        color = if (done == required && required > 0) Palette.Ok else MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                        drawStopIndicator = {},
-                    )
+                    Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        HeroStat("$required", "Cần lắp", Modifier.weight(1f))
+                        HeroStat("$done", "Đã lắp", Modifier.weight(1f))
+                        HeroStat("${required - done}", "Còn lại", Modifier.weight(1f))
+                        HeroStat("${rows.size}", "Loại", Modifier.weight(1f))
+                    }
                 }
             }
             if (rows.isEmpty()) item {
@@ -120,10 +133,12 @@ private fun ChecklistCard(row: ChecklistRow, onSetInstalled: (Long, Int) -> Unit
         }
     }
 
+    val c = row.category.color()
     Card(
         Modifier.fillMaxWidth(),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(1.dp),
+        elevation = CardDefaults.cardElevation(2.dp),
         border = when {
             row.surplus > 0 -> BorderStroke(1.5.dp, ErrorRed.copy(alpha = 0.6f))
             complete -> BorderStroke(1.5.dp, Palette.Ok.copy(alpha = 0.5f))
@@ -131,19 +146,25 @@ private fun ChecklistCard(row: ChecklistRow, onSetInstalled: (Long, Int) -> Unit
         },
     ) {
         Column {
-            Row(Modifier.fillMaxWidth().background(row.category.color().copy(alpha = 0.12f)).padding(horizontal = 14.dp, vertical = 10.dp),
+            Row(Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.horizontalGradient(
+                    listOf(c.copy(alpha = 0.22f), c.copy(alpha = 0.04f)))).padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                CategoryBadge(row.category, size = 32.dp)
-                Text(row.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f).padding(start = 10.dp))
-                if (complete) {
-                    Icon(Icons.Default.CheckCircle, "Hoàn tất", tint = Palette.Ok)
-                    Text(" Đã đủ", color = Palette.Ok, style = MaterialTheme.typography.labelLarge)
+                CategoryBadge(row.category, size = 36.dp)
+                Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                    Text(row.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("${minOf(row.installed, row.required)} / ${row.required} đã lắp", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                if (complete) TintChip("Đã đủ", Palette.Ok, Icons.Default.CheckCircle)
+                else if (row.surplus > 0) TintChip("Dư ${row.surplus}", ErrorRed, Icons.Default.Warning)
             }
             Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
+            SlimBar(
+                if (row.required == 0) 0f else minOf(row.installed, row.required).toFloat() / row.required,
+                if (complete) Palette.Ok else c, Modifier.padding(top = 12.dp),
+            )
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                StatPill("Cần", row.required.toString(), Modifier.weight(1f), valueColor = Palette.Primary)
+                TintStat("Cần", row.required.toString(), Palette.Primary, Modifier.weight(1f))
                 Column(Modifier.weight(1.7f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Đã lắp", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -168,8 +189,7 @@ private fun ChecklistCard(row: ChecklistRow, onSetInstalled: (Long, Int) -> Unit
                         }
                     }
                 }
-                StatPill("Còn lại", row.remaining.toString(), Modifier.weight(1f),
-                    valueColor = if (row.remaining == 0) Palette.Ok else Palette.Orange)
+                TintStat("Còn lại", row.remaining.toString(), if (row.remaining == 0) Palette.Ok else Palette.Orange, Modifier.weight(1f))
             }
             if (row.surplus > 0) {
                 Row(

@@ -73,4 +73,13 @@ class ScreenRenderTest {
     @Test fun setupScreenError() = shot("setup-error") {
         BoothSetupScreen(NewBoothDefaults.copy(entranceOffset = 11), isNew = true, onBack = {}, onSave = {})
     }
+
+    @Test fun boothListScreen() {
+        val repo = Screenshots.memoryRepo()
+        kotlinx.coroutines.runBlocking {
+            repo.createBooth(NewBoothDefaults.copy(name = "Gian hàng CLB Robot"))
+            repo.createBooth(NewBoothDefaults.copy(name = "Hội chợ việc làm", widthCm = 800, depthCm = 500, entranceSide = com.lqanh.exhibitionboothlayoutdesigner.domain.EntranceSide.LEFT, entranceOffset = 3))
+        }
+        shot("booth-list", 480, 900) { BoothListScreen(repo, onOpen = {}, onNew = {}) }
+    }
 }

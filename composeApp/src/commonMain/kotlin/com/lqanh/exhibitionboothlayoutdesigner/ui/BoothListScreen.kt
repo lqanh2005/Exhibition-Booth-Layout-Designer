@@ -4,6 +4,9 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
@@ -65,40 +68,70 @@ fun BoothListScreen(repo: BoothRepository, onOpen: (Long) -> Unit, onNew: () -> 
             )
         },
     ) { padding ->
-        if (booths.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                EmptyState(Icons.Default.Storefront, "Chưa có gian hàng nào",
-                    "Bấm \"Thêm gian hàng\" để nhập kích thước, lưới và vị trí lối vào.")
-            }
-        } else {
+        run {
             LazyColumn(
                 Modifier.fillMaxSize().padding(padding),
                 contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 96.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                item {
+                    HeroCard(Gradients.Ocean) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(56.dp).background(Color.White.copy(alpha = 0.2f), RoundedCornerShape(18.dp)),
+                                contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.Storefront, null, tint = Color.White, modifier = Modifier.size(32.dp))
+                            }
+                            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                                Text("Xin chào!", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelLarge)
+                                Text("Gian hàng triển lãm", color = Color.White, style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold)
+                                Text("Xếp thiết bị · kiểm lỗi · theo dõi lắp đặt", color = Color.White.copy(alpha = 0.85f),
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            HeroStat("${booths.size}", "Gian hàng", Modifier.weight(1f))
+                            HeroStat("${booths.sumOf { it.widthCm.toLong() * it.depthCm } / 10000} m²", "Diện tích", Modifier.weight(1f))
+                            HeroStat("${booths.sumOf { it.cols * it.rows }}", "Ô lưới", Modifier.weight(1f))
+                        }
+                    }
+                }
+                if (booths.isEmpty()) item {
+                    EmptyState(Icons.Default.Storefront, "Chưa có gian hàng nào",
+                        "Bấm \"Thêm gian hàng\" để nhập kích thước, lưới và vị trí lối vào.", Modifier.fillMaxWidth())
+                } else item {
+                    Text("Gian hàng của bạn", Modifier.padding(top = 6.dp, start = 4.dp), style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                }
                 items(booths.size, key = { booths[it].id }) { index ->
                     val b = booths[index]
                     val accent = listOf(Palette.Primary, Palette.Teal, Palette.Purple, Palette.Orange)[index % 4]
                     Card(
                         Modifier.fillMaxWidth().combinedClickable(onClick = { onOpen(b.id) }, onLongClick = { toDelete = b }),
+                        shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(1.dp),
+                        elevation = CardDefaults.cardElevation(2.dp),
                     ) {
                         Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-                          Box(Modifier.width(6.dp).fillMaxHeight().background(accent))
-                          Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            GridPreview(b, Modifier.width(112.dp), showLabel = false)
+                          Box(Modifier.width(6.dp).fillMaxHeight().background(Gradients.of(accent)))
+                          Row(Modifier.padding(start = 12.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.background(accent.copy(alpha = 0.10f), RoundedCornerShape(14.dp)).padding(8.dp)) {
+                                GridPreview(b, Modifier.width(84.dp), showLabel = false)
+                            }
                             Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(b.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                Text("${metres(b.widthCm)} × ${metres(b.depthCm)} · lưới ${b.gridCm} cm",
+                                Text(b.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                Text("${metres(b.widthCm)} × ${metres(b.depthCm)} · ô ${b.gridCm} cm", maxLines = 1,
                                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     TintChip("${b.cols}×${b.rows} ô", accent)
-                                    TintChip("Lối vào ${b.entranceSide.label().lowercase()}", Palette.Purple)
+                                    TintChip("Cửa ${b.entranceSide.label().lowercase()}", Palette.Purple)
                                 }
                             }
-                            IconButton(onClick = { toDelete = b }) {
-                                Icon(Icons.Default.DeleteOutline, "Xoá", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                IconButton(onClick = { toDelete = b }) {
+                                    Icon(Icons.Default.DeleteOutline, "Xoá", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = accent)
                             }
                           }
                         }

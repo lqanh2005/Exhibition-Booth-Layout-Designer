@@ -1,6 +1,19 @@
 package com.lqanh.exhibitionboothlayoutdesigner.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.AddBusiness
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.MeetingRoom
+import androidx.compose.material.icons.filled.Straighten
+import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -78,7 +91,27 @@ fun BoothSetupScreen(initial: Booth, isNew: Boolean, onBack: () -> Unit, onSave:
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(Modifier.widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                SectionCard("Thông tin gian hàng") {
+                HeroCard(Gradients.Violet) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(52.dp).background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.2f),
+                            androidx.compose.foundation.shape.RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Storefront, null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(30.dp))
+                        }
+                        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                            Text(name.ifBlank { "Chưa đặt tên" }, color = androidx.compose.ui.graphics.Color.White,
+                                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(if (isNew) "Nhập kích thước, lưới và vị trí lối vào" else "Chỉnh kích thước, lưới và lối vào",
+                                color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        HeroStat(metres(booth.widthCm), "Rộng", Modifier.weight(1f))
+                        HeroStat(metres(booth.depthCm), "Sâu", Modifier.weight(1f))
+                        HeroStat(if (booth.gridCm > 0) "${booth.cols}×${booth.rows}" else "—", "Ô lưới", Modifier.weight(1f))
+                        HeroStat("${(booth.widthCm.toLong() * booth.depthCm / 10000)} m²", "Diện tích", Modifier.weight(1f))
+                    }
+                }
+                SectionCard("Thông tin gian hàng", icon = Icons.Default.Straighten, color = Palette.Primary) {
                     OutlinedTextField(name, { name = it }, label = { Text("Tên gian hàng") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NumberField("Chiều rộng", width, { width = it }, Modifier.weight(1f), suffix = "cm")
@@ -86,14 +119,11 @@ fun BoothSetupScreen(initial: Booth, isNew: Boolean, onBack: () -> Unit, onSave:
                         NumberField("Bước lưới", grid, { grid = it }, Modifier.weight(1f), suffix = "cm")
                     }
                 }
-                SectionCard("Lối vào (vùng phải để trống)") {
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                        EntranceSide.entries.forEachIndexed { i, s ->
-                            SegmentedButton(
-                                selected = side == s, onClick = { side = s },
-                                shape = SegmentedButtonDefaults.itemShape(i, EntranceSide.entries.size),
-                            ) { Text("Cạnh ${s.label().lowercase()}") }
-                        }
+                SectionCard("Lối vào (vùng phải để trống)", icon = Icons.Default.MeetingRoom, color = Palette.Purple) {
+                    Text("Lối vào nằm ở cạnh nào?", style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        EntranceSide.entries.forEach { s -> SideTile(s, side == s, Modifier.weight(1f)) { side = s } }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NumberField("Bắt đầu từ ô", offset, { offset = it }, Modifier.weight(1f))
@@ -103,7 +133,7 @@ fun BoothSetupScreen(initial: Booth, isNew: Boolean, onBack: () -> Unit, onSave:
                     Text("Ô được đếm từ 0, tính từ góc trên bên trái.", style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                SectionCard("Xem trước") {
+                SectionCard("Xem trước", icon = Icons.Default.Visibility, color = Palette.Teal) {
                     if (errors.isEmpty()) {
                         Text("${metres(booth.widthCm)} × ${metres(booth.depthCm)} · ${booth.cols} × ${booth.rows} ô",
                             style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
@@ -122,9 +152,34 @@ fun BoothSetupScreen(initial: Booth, isNew: Boolean, onBack: () -> Unit, onSave:
                 Button(
                     onClick = { saving = true; onSave(booth) },
                     enabled = errors.isEmpty() && !saving,
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                ) { Text(if (isNew) "Tạo gian hàng" else "Lưu thay đổi", fontWeight = FontWeight.SemiBold) }
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                ) {
+                    Icon(if (isNew) Icons.Default.AddBusiness else Icons.Default.Check, null, Modifier.size(20.dp))
+                    Text("  " + (if (isNew) "Tạo gian hàng" else "Lưu thay đổi"), fontWeight = FontWeight.SemiBold)
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun SideTile(side: EntranceSide, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val icon = when (side) {
+        EntranceSide.TOP -> Icons.Default.ArrowUpward
+        EntranceSide.BOTTOM -> Icons.Default.ArrowDownward
+        EntranceSide.LEFT -> Icons.AutoMirrored.Filled.ArrowBack
+        EntranceSide.RIGHT -> Icons.AutoMirrored.Filled.ArrowForward
+    }
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
+    Column(
+        modifier.clip(shape)
+            .then(if (selected) Modifier.background(Gradients.Violet) else Modifier.background(Palette.Purple.copy(alpha = 0.08f)))
+            .clickable(onClick = onClick).padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        val fg = if (selected) androidx.compose.ui.graphics.Color.White else Palette.Purple
+        Icon(icon, null, tint = fg, modifier = Modifier.size(20.dp))
+        Text(side.label(), color = fg, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
     }
 }

@@ -4,6 +4,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import com.lqanh.exhibitionboothlayoutdesigner.ui.IconBadge
+import com.lqanh.exhibitionboothlayoutdesigner.ui.Gradients
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -134,8 +138,9 @@ fun EditorScreen(
             val board = @Composable { mod: Modifier ->
                 Card(
                     mod.padding(12.dp),
+                    shape = RoundedCornerShape(22.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(1.dp),
+                    elevation = CardDefaults.cardElevation(3.dp),
                 ) {
                     Column(Modifier.padding(14.dp)) {
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 10.dp),
@@ -146,7 +151,9 @@ fun EditorScreen(
                             TintChip("${s.items.size} thiết bị", Palette.Teal, Icons.Default.Inventory2)
                             TintChip("Lối vào: cạnh ${booth.entranceSide.label().lowercase()}", Palette.Purple, Icons.Default.MeetingRoom)
                         }
-                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Box(Modifier.weight(1f).fillMaxWidth()
+                            .background(Brush.verticalGradient(listOf(Color(0xFFEFF4FB), Color(0xFFE6EEF8))), RoundedCornerShape(16.dp))
+                            .padding(10.dp), contentAlignment = Alignment.Center) {
                             LayoutCanvas(
                                 booth, s.types, s.items, s.issues, s.labels, selected,
                                 onSelect = { selected = it }, onMove = onMove,
@@ -222,11 +229,12 @@ private fun SelectionBar(
 
 @Composable
 private fun StockBar(s: BoothUiState, onAdd: (Long) -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp) {
+    Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 12.dp,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Inventory2, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                Text("Thêm thiết bị", Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                IconBadge(Icons.Default.Inventory2, Palette.Orange, size = 24.dp)
+                Text("Chạm để thêm thiết bị", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.weight(1f))
                 Text("còn lại / có sẵn", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -245,12 +253,16 @@ private fun StockBar(s: BoothUiState, onAdd: (Long) -> Unit) {
                         color = if (over) Palette.ErrorBg else c.copy(alpha = 0.10f),
                         border = BorderStroke(1.dp, if (over) ErrorRed else c.copy(alpha = 0.45f)),
                     ) {
-                        Row(Modifier.padding(start = 6.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            CategoryBadge(t.category, size = 28.dp)
-                            Column(Modifier.padding(start = 8.dp)) {
-                                Text("${t.name} $left/${t.availableQty}", style = MaterialTheme.typography.labelLarge,
-                                    color = when { over -> ErrorRed; out -> MaterialTheme.colorScheme.onSurfaceVariant; else -> MaterialTheme.colorScheme.onSurface },
-                                    fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Row(Modifier.padding(start = 6.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            CategoryBadge(t.category, size = 30.dp)
+                            Text(t.name, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelLarge,
+                                color = if (out) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Box(Modifier.padding(start = 8.dp)
+                                .background(if (over) ErrorRed else if (out) Palette.Muted.copy(alpha = 0.5f) else c, RoundedCornerShape(50))
+                                .padding(horizontal = 8.dp, vertical = 2.dp)) {
+                                Text("$left/${t.availableQty}", color = Color.White, style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold, maxLines = 1)
                             }
                         }
                     }
@@ -258,6 +270,13 @@ private fun StockBar(s: BoothUiState, onAdd: (Long) -> Unit) {
             }
         }
     }
+}
+
+private fun IssueType.tint(): Color = when (this) {
+    IssueType.OVERLAP -> Palette.Orange
+    IssueType.BLOCKED_ENTRANCE -> ErrorRed
+    IssueType.OUT_OF_BOUNDS -> Palette.Purple
+    IssueType.OVER_STOCK -> Color(0xFFC2185B)
 }
 
 private fun IssueType.icon(): ImageVector = when (this) {
@@ -273,41 +292,45 @@ private fun IssuePanel(issues: List<Issue>, alwaysOpen: Boolean, onPick: (Long) 
     val ok = issues.isEmpty()
     Card(
         modifier,
-        colors = CardDefaults.cardColors(containerColor = if (ok) Palette.OkBg else Palette.ErrorBg),
-        border = BorderStroke(1.dp, (if (ok) Palette.Ok else ErrorRed).copy(alpha = 0.25f)),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(3.dp),
     ) {
         Row(
-            Modifier.fillMaxWidth().clickable(enabled = !alwaysOpen && !ok) { open = !open }.padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().background(if (ok) Gradients.Mint else Gradients.Danger)
+                .clickable(enabled = !alwaysOpen && !ok) { open = !open }.padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(if (ok) Icons.Default.CheckCircle else Icons.Default.Warning, null,
-                tint = if (ok) Palette.Ok else ErrorRed, modifier = Modifier.size(20.dp))
-            Text(
-                if (ok) "Layout hợp lệ" else "${issues.size} lỗi cần sửa",
-                color = if (ok) Palette.Ok else ErrorRed, fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f).padding(start = 8.dp),
-            )
-            if (!alwaysOpen && !ok) Icon(if (open) Icons.Default.ExpandMore else Icons.Default.ExpandLess, null, tint = ErrorRed)
+            Icon(if (ok) Icons.Default.CheckCircle else Icons.Default.Warning, null, tint = Color.White, modifier = Modifier.size(22.dp))
+            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                Text(if (ok) "Layout hợp lệ" else "${issues.size} lỗi cần sửa", color = Color.White, fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleSmall)
+                Text(if (ok) "Sẵn sàng lắp đặt" else "Chạm vào lỗi để chọn thiết bị", color = Color.White.copy(alpha = 0.85f),
+                    style = MaterialTheme.typography.labelSmall)
+            }
+            if (!alwaysOpen && !ok) Icon(if (open) Icons.Default.ExpandMore else Icons.Default.ExpandLess, null, tint = Color.White)
         }
         if (ok && alwaysOpen) {
             Text("Không có chồng lấn, lối vào thông thoáng, mọi thiết bị nằm trong gian hàng và đủ số lượng.",
-                Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                Modifier.padding(14.dp),
                 style = MaterialTheme.typography.bodySmall, color = Palette.Ok)
         }
         if (!ok && (open || alwaysOpen)) {
-            Column(Modifier.heightIn(max = if (alwaysOpen) 2000.dp else 132.dp).verticalScroll(rememberScrollState())) {
+            Column(Modifier.heightIn(max = if (alwaysOpen) 2000.dp else 132.dp).verticalScroll(rememberScrollState())
+                .padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 issues.forEach { issue ->
+                    val ic = issue.type.tint()
                     Row(
-                        Modifier.fillMaxWidth().clickable { issue.itemIds.minOrNull()?.let(onPick) }
-                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                        Modifier.fillMaxWidth().background(ic.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+                            .clickable { issue.itemIds.minOrNull()?.let(onPick) }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(issue.type.icon(), null, tint = ErrorRed.copy(alpha = 0.8f), modifier = Modifier.size(16.dp))
+                        IconBadge(issue.type.icon(), ic, size = 26.dp)
                         Text(issue.message, Modifier.padding(start = 10.dp), style = MaterialTheme.typography.bodyMedium,
-                            color = Color(0xFF5A1E1E), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            color = Color(0xFF3A1E1E), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                Spacer(Modifier.size(6.dp))
             }
         }
     }

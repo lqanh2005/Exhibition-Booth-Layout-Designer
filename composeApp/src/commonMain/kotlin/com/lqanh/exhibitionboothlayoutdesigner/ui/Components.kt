@@ -87,14 +87,23 @@ fun BackTopBar(title: String, onBack: (() -> Unit)?, subtitle: String? = null, a
 
 /** White card with a small section title. */
 @Composable
-fun SectionCard(title: String?, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun SectionCard(
+    title: String?,
+    modifier: Modifier = Modifier,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    color: Color = Palette.Primary,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Card(
         modifier.fillMaxWidth(),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (title != null) {
+            if (title != null && icon != null) {
+                SectionHeader(title, icon, color)
+            } else if (title != null) {
                 Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.SemiBold)
             }
@@ -113,7 +122,7 @@ fun TintChip(text: String, color: Color, icon: androidx.compose.ui.graphics.vect
     ) {
         if (icon != null) Icon(icon, null, tint = color, modifier = Modifier.size(15.dp).padding(end = 0.dp))
         Text(text, Modifier.padding(start = if (icon != null) 5.dp else 0.dp), color = color,
-            style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+            style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
     }
 }
 

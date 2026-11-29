@@ -2,6 +2,9 @@ package com.lqanh.exhibitionboothlayoutdesigner.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -70,23 +73,51 @@ fun CatalogScreen(
             contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 96.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            item {
+                HeroCard(Gradients.Sunset) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(52.dp).background(Color.White.copy(alpha = 0.2f), RoundedCornerShape(16.dp)),
+                            contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Inventory2, null, tint = Color.White, modifier = Modifier.size(30.dp))
+                        }
+                        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                            Text("Kho thiết bị", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text("Số lượng có sẵn giới hạn số thiết bị đặt được", color = Color.White.copy(alpha = 0.88f),
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    val total = types.sumOf { it.availableQty }
+                    val placedAll = types.sumOf { placedCount[it.id] ?: 0 }
+                    Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        HeroStat("${types.size}", "Loại", Modifier.weight(1f))
+                        HeroStat("$total", "Có sẵn", Modifier.weight(1f))
+                        HeroStat("$placedAll", "Đã đặt", Modifier.weight(1f))
+                        HeroStat("${(total - placedAll).coerceAtLeast(0)}", "Còn lại", Modifier.weight(1f))
+                    }
+                }
+            }
             items(types, key = { it.id }) { t ->
                 val placed = placedCount[t.id] ?: 0
                 val over = placed > t.availableQty
                 Card(
                     Modifier.fillMaxWidth().clickable { editing = t },
+                    shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.lerp(Color.White, t.category.color(), 0.07f)),
                     border = androidx.compose.foundation.BorderStroke(1.dp, t.category.color().copy(alpha = 0.25f)),
                     elevation = CardDefaults.cardElevation(1.dp),
                 ) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CategoryBadge(t.category, size = 44.dp)
-                        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                        CategoryBadge(t.category, size = 48.dp)
+                        Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(t.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text("${t.category.label()} · ${t.widthCm} × ${t.depthCm} cm", style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (t.name != t.category.label()) TintChip(t.category.label(), t.category.color())
+                                TintChip("${t.widthCm}×${t.depthCm} cm", Palette.Muted)
+                            }
+                            SlimBar(if (t.availableQty == 0) 0f else placed.toFloat() / t.availableQty,
+                                if (over) ErrorRed else t.category.color(), Modifier.padding(top = 2.dp), height = 5.dp)
                         }
-                        Column(horizontalAlignment = Alignment.End) {
+                        Column(Modifier.padding(start = 12.dp), horizontalAlignment = Alignment.End) {
                             Text("$placed / ${t.availableQty}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                                 color = if (over) ErrorRed else MaterialTheme.colorScheme.onSurface)
                             Text(if (over) "vượt ${placed - t.availableQty}" else "đặt / có", style = MaterialTheme.typography.labelSmall,
