@@ -58,6 +58,18 @@ class ScreenRenderTest {
     @Test fun checklistAfter() = shot("checklist-4-tables", 480, 900) { checklist(fourTables, mapOf(1L to 2, 2L to 1)) }
     @Test fun checklistSurplus() = shot("checklist-surplus", 480, 900) { checklist(fixedItems, mapOf(1L to 3, 4L to 1, 5L to 1)) }
 
+    @Test fun versionsScreen() = shot("versions", 480, 700) {
+        val s = state(fixedItems)
+        val booth = s.booth!!
+        val versions = listOf(
+            com.lqanh.exhibitionboothlayoutdesigner.domain.LayoutVersion(2, 1, "Sau khi sửa lối vào", 1_764_400_000_000,
+                com.lqanh.exhibitionboothlayoutdesigner.domain.LayoutSnapshot(booth, fixedItems)),
+            com.lqanh.exhibitionboothlayoutdesigner.domain.LayoutVersion(1, 1, "Bản nháp đầu", 1_764_390_000_000,
+                com.lqanh.exhibitionboothlayoutdesigner.domain.LayoutSnapshot(booth, blockedItems)),
+        )
+        VersionsScreen(versions, s.types, {}, {}, {})
+    }
+
     @Test fun setupScreenError() = shot("setup-error") {
         BoothSetupScreen(NewBoothDefaults.copy(entranceOffset = 11), isNew = true, onBack = {}, onSave = {})
     }

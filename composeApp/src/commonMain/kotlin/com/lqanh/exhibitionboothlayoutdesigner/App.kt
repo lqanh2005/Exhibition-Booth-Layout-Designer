@@ -35,6 +35,7 @@ import com.lqanh.exhibitionboothlayoutdesigner.ui.ChecklistScreen
 import com.lqanh.exhibitionboothlayoutdesigner.ui.editor.EditorScreen
 import com.lqanh.exhibitionboothlayoutdesigner.ui.nowMillis
 import com.lqanh.exhibitionboothlayoutdesigner.ui.NewBoothDefaults
+import com.lqanh.exhibitionboothlayoutdesigner.ui.VersionsScreen
 import kotlinx.coroutines.launch
 
 private val AppColors = lightColorScheme(
@@ -102,6 +103,17 @@ fun App(repo: BoothRepository) {
                     val vm = boothVm(entry)
                     WhenLoaded(vm) { s ->
                         ChecklistScreen(s.checklist, s.issues, onBack = { nav.popBackStack() }, onSetInstalled = vm::setInstalled)
+                    }
+                }
+                composable("booth/{id}/versions", arguments = idArg) { entry ->
+                    val vm = boothVm(entry)
+                    WhenLoaded(vm) { s ->
+                        VersionsScreen(
+                            s.versions, s.types,
+                            onBack = { nav.popBackStack() },
+                            onSave = { label -> vm.saveVersion(label, nowMillis()) },
+                            onRestore = { id -> vm.restoreVersion(id); nav.popBackStack() },
+                        )
                     }
                 }
                 composable("booth/{id}/editor", arguments = idArg) { entry ->
