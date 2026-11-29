@@ -47,6 +47,17 @@ class ScreenRenderTest {
     @Test fun editorBlockedPhone() = shot("editor-blocked-phone", width = 480, height = 900) { editor(blockedItems) }
     @Test fun editorFixedPhone() = shot("editor-fixed-phone", width = 480, height = 900) { editor(fixedItems) }
 
+    // Essay scenario 2: 3 tables, 2 installed → add a 4th table
+    private val threeTables = fixedItems + PlacedItem(6, 1, 1, 0, 5, 0)
+    private val fourTables = threeTables + PlacedItem(7, 1, 1, 6, 2, 0)
+
+    @Composable private fun checklist(items: List<PlacedItem>, installed: Map<Long, Int>) =
+        state(items, installed).let { ChecklistScreen(it.checklist, it.issues, {}, { _, _ -> }) }
+
+    @Test fun checklistBefore() = shot("checklist-3-tables", 480, 900) { checklist(threeTables, mapOf(1L to 2, 2L to 1)) }
+    @Test fun checklistAfter() = shot("checklist-4-tables", 480, 900) { checklist(fourTables, mapOf(1L to 2, 2L to 1)) }
+    @Test fun checklistSurplus() = shot("checklist-surplus", 480, 900) { checklist(fixedItems, mapOf(1L to 3, 4L to 1, 5L to 1)) }
+
     @Test fun setupScreenError() = shot("setup-error") {
         BoothSetupScreen(NewBoothDefaults.copy(entranceOffset = 11), isNew = true, onBack = {}, onSave = {})
     }

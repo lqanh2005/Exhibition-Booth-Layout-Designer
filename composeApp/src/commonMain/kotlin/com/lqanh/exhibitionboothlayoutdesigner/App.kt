@@ -31,6 +31,7 @@ import com.lqanh.exhibitionboothlayoutdesigner.ui.BoothSetupScreen
 import com.lqanh.exhibitionboothlayoutdesigner.ui.BoothUiState
 import com.lqanh.exhibitionboothlayoutdesigner.ui.BoothViewModel
 import com.lqanh.exhibitionboothlayoutdesigner.ui.CatalogScreen
+import com.lqanh.exhibitionboothlayoutdesigner.ui.ChecklistScreen
 import com.lqanh.exhibitionboothlayoutdesigner.ui.editor.EditorScreen
 import com.lqanh.exhibitionboothlayoutdesigner.ui.nowMillis
 import com.lqanh.exhibitionboothlayoutdesigner.ui.NewBoothDefaults
@@ -95,6 +96,12 @@ fun App(repo: BoothRepository) {
                             onSave = vm::saveType,
                             onDelete = vm::deleteType,
                         )
+                    }
+                }
+                composable("booth/{id}/checklist", arguments = idArg) { entry ->
+                    val vm = boothVm(entry)
+                    WhenLoaded(vm) { s ->
+                        ChecklistScreen(s.checklist, s.issues, onBack = { nav.popBackStack() }, onSetInstalled = vm::setInstalled)
                     }
                 }
                 composable("booth/{id}/editor", arguments = idArg) { entry ->
