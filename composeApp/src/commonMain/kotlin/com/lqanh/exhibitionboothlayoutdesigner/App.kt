@@ -125,6 +125,7 @@ fun App(repo: BoothRepository) {
                             onBack = { entry.back() },
                             onSave = { label -> vm.saveVersion(label, nowMillis()) },
                             onRestore = { id -> vm.restoreVersion(id); entry.back() },
+                            currentBooth = s.booth, currentItems = s.items,
                         )
                     }
                 }

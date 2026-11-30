@@ -71,8 +71,23 @@ Tip: if you remove tables after they were installed, the checklist warns **"N ex
 | Pan when zoomed | drag an empty spot of the floor, or scroll | — |
 | Rotate / delete selected | buttons on the floating bar | R / Delete |
 | Clear selection | tap an empty spot | Esc |
+| Move selected by one cell | arrow pad in the properties panel | Arrow keys |
+| Duplicate selected | Duplicate (⋯ menu on phones) | Ctrl+D |
+| Lock / unlock selected | Lock (⋯ menu on phones) | L |
+| Rename selected | Rename (⋯ menu on phones) | F2 |
 
 Undo covers adding, moving, rotating, deleting items, "Move inside" and restoring a version (last 50 steps, kept while the app is open).
+
+## More features
+
+- **Lock** an item so it can't be dragged, rotated or deleted by accident (a lock badge shows on the tile).
+- **Rename** an item ("Info desk") — the name replaces "Table #1" everywhere, including issue messages.
+- **Warnings** (amber) are advice and do not make the layout invalid:
+  - *Narrow aisle*: an open gap under 90 cm between two items that face each other.
+  - *Unreachable*: no free path from the entrance to the item.
+- **Catalog**: set a unit cost and a custom colour per equipment type. The layout cost shows in the catalog, the editor and on each booth card.
+- **Compare versions**: on a saved version, tap ⇄ to see it next to the current layout with the per-type count changes, moved items and cost difference.
+- **Home**: search booths by name; cards show the layout with its items.
 
 ## Automatic screenshots
 

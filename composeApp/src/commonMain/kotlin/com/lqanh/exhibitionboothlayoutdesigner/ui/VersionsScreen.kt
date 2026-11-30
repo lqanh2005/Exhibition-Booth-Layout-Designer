@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CompareArrows
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Save
@@ -54,7 +55,10 @@ fun VersionsScreen(
     onBack: () -> Unit,
     onSave: (String) -> Unit,
     onRestore: (Long) -> Unit,
+    currentBooth: com.lqanh.exhibitionboothlayoutdesigner.domain.Booth? = null,
+    currentItems: List<com.lqanh.exhibitionboothlayoutdesigner.domain.PlacedItem> = emptyList(),
 ) {
+    var comparing by remember { mutableStateOf<LayoutVersion?>(null) }
     var showSave by remember { mutableStateOf(false) }
     var restoring by remember { mutableStateOf<LayoutVersion?>(null) }
 
@@ -125,8 +129,15 @@ fun VersionsScreen(
                                     TintChip(count(v.snapshot.items.size, "item"), dot)
                                     if (index == 0) TintChip("Latest", Palette.Ok)
                                 }
-                                FilledTonalButton(onClick = { restoring = v }, Modifier.padding(top = 6.dp)) {
-                                    Icon(Icons.Default.Restore, null, Modifier.size(18.dp)); Text(" Restore")
+                                Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    FilledTonalButton(onClick = { restoring = v }) {
+                                        Icon(Icons.Default.Restore, null, Modifier.size(18.dp)); Text(" Restore")
+                                    }
+                                    if (currentBooth != null) {
+                                        androidx.compose.material3.FilledTonalIconButton(onClick = { comparing = v }) {
+                                            Icon(Icons.Default.CompareArrows, "Compare with current", tint = Palette.Purple)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -139,6 +150,11 @@ fun VersionsScreen(
 
     if (showSave) SaveVersionDialog(onDismiss = { showSave = false }, onSave = { onSave(it); showSave = false })
 
+    comparing?.let { v ->
+        if (currentBooth != null) CompareDialog(v, currentBooth, currentItems, types, onDismiss = { comparing = null },
+            onRestore = { comparing = null; restoring = v })
+    }
+
     restoring?.let { v ->
         AlertDialog(
             onDismissRequest = { restoring = null },
@@ -149,4 +165,60 @@ fun VersionsScreen(
             dismissButton = { TextButton(onClick = { restoring = null }) { Text("Cancel") } },
         )
     }
+}
+
+/** Side-by-side "saved vs now" with what changed, like a version-history diff. */
+@Composable
+internal fun CompareDialog(
+    v: LayoutVersion,
+    booth: com.lqanh.exhibitionboothlayoutdesigner.domain.Booth,
+    items: List<com.lqanh.exhibitionboothlayoutdesigner.domain.PlacedItem>,
+    types: List<EquipmentType>,
+    onDismiss: () -> Unit,
+    onRestore: () -> Unit,
+) {
+    val now = com.lqanh.exhibitionboothlayoutdesigner.domain.LayoutSnapshot(booth, items)
+    val diff = com.lqanh.exhibitionboothlayoutdesigner.domain.diffLayouts(v.snapshot, now, types)
+    val costBefore = com.lqanh.exhibitionboothlayoutdesigner.domain.layoutCost(types, v.snapshot.items)
+    val costNow = com.lqanh.exhibitionboothlayoutdesigner.domain.layoutCost(types, items)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Default.CompareArrows, null, tint = Palette.Purple) },
+        title = { Text("\"${v.label}\" vs now") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        GridPreview(v.snapshot.booth, Modifier.fillMaxWidth(), types, v.snapshot.items, showLabel = false)
+                        Text("Saved · ${v.snapshot.items.size} items", style = MaterialTheme.typography.labelMedium)
+                    }
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        GridPreview(booth, Modifier.fillMaxWidth(), types, items, showLabel = false)
+                        Text("Now · ${items.size} items", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                if (diff.isSame) {
+                    TintChip("No differences", Palette.Ok)
+                } else {
+                    diff.changes.forEach { c ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(c.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            Text("${c.before} → ${c.after}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                            TintChip(if (c.delta > 0) "+${c.delta}" else "${c.delta}", if (c.delta > 0) Palette.Ok else ErrorRed)
+                        }
+                    }
+                    if (diff.moved > 0) Text("${count(diff.moved, "item")} moved or rotated", style = MaterialTheme.typography.bodyMedium)
+                    if (diff.boothChanged) Text("Booth size, grid or entrance changed", style = MaterialTheme.typography.bodyMedium,
+                        color = Palette.Orange)
+                }
+                if (costBefore != costNow) {
+                    Text("Cost ${com.lqanh.exhibitionboothlayoutdesigner.domain.formatMoney(costBefore)} → " +
+                        com.lqanh.exhibitionboothlayoutdesigner.domain.formatMoney(costNow),
+                        style = MaterialTheme.typography.bodyMedium, color = Palette.Ok, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onRestore, enabled = !diff.isSame) { Text("Restore saved") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+    )
 }

@@ -92,7 +92,14 @@ class ScreenRenderTest {
             com.lqanh.exhibitionboothlayoutdesigner.domain.LayoutVersion(1, 1, "First draft", 1_764_390_000_000,
                 com.lqanh.exhibitionboothlayoutdesigner.domain.LayoutSnapshot(booth, blockedItems)),
         )
-        VersionsScreen(versions, s.types, {}, {}, {})
+        VersionsScreen(versions, s.types, {}, {}, {}, currentBooth = booth, currentItems = fixedItems + PlacedItem(6, 1, 1, 0, 5, 0))
+    }
+
+    @Test fun compareDialog() = shot("versions-compare", 700, 760) {
+        val s = state(fixedItems)
+        val v = com.lqanh.exhibitionboothlayoutdesigner.domain.LayoutVersion(1, 1, "First draft", 1_764_390_000_000,
+            com.lqanh.exhibitionboothlayoutdesigner.domain.LayoutSnapshot(s.booth!!, blockedItems))
+        CompareDialog(v, s.booth!!, fixedItems + PlacedItem(6, 1, 1, 0, 5, 0), s.types, {}, {})
     }
 
     @Test fun setupScreenError() = shot("setup-error") {
