@@ -49,6 +49,12 @@ class ScreenRenderTest {
         EditorScreen(state(fixedItems), {}, {}, { _, _ -> }, { _, _, _ -> }, {}, {}, {}, initialSelected = 2,
             canUndo = true, canRedo = false)
     }
+    @Test fun editorLockedAndRenamed() = shot("editor-lock-note") {
+        val items = fixedItems.map {
+            when (it.id) { 2L -> it.copy(locked = true); 5L -> it.copy(note = "Info desk"); else -> it }
+        }
+        EditorScreen(state(items), {}, {}, { _, _ -> }, { _, _, _ -> }, {}, {}, {}, initialSelected = 2)
+    }
     @Test fun editorFixedPhone() = shot("editor-fixed-phone", width = 480, height = 900) { editor(fixedItems) }
 
     // Essay scenario 2: 3 tables, 2 installed → add a 4th table

@@ -25,6 +25,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.RotateRight
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -37,8 +42,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -119,64 +127,73 @@ fun BoardWithRulers(
         }.padding(start = 10.dp, end = 10.dp + endInset, top = 10.dp, bottom = 10.dp + bottomInset),
         contentAlignment = Alignment.Center,
     ) {
-        val boxW = maxWidth
-        val boxH = maxHeight
-        val availW = maxWidth - RulerSize
-        val availH = maxHeight - RulerSize
-        val cell: Dp = minOf(availW / cols, availH / rows) * zoom
+        val viewW = maxWidth - RulerSize
+        val viewH = maxHeight - RulerSize
+        val cell: Dp = minOf(viewW / cols, viewH / rows) * zoom
         val w = cell * cols
         val h = cell * rows
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val wPx = with(density) { w.toPx() }
+        val hPx = with(density) { h.toPx() }
+        val viewWPx = with(density) { viewW.toPx() }
+        val viewHPx = with(density) { viewH.toPx() }
+        // where the floor starts inside the viewport: centred when it fits, otherwise follows the scroll
+        val xOrigin = { if (wPx <= viewWPx) (viewWPx - wPx) / 2 else -(hScroll?.value ?: 0).toFloat() }
+        val yOrigin = { if (hPx <= viewHPx) 0f else -(vScroll?.value ?: 0).toFloat() }
         val scrollMod = Modifier
             .then(if (hScroll != null) Modifier.horizontalScroll(hScroll) else Modifier)
             .then(if (vScroll != null) Modifier.verticalScroll(vScroll) else Modifier)
-        Box(Modifier.fillMaxSize().then(scrollMod)) {
-        Box(Modifier.size(maxOf(boxW, w + RulerSize), maxOf(boxH, h + RulerSize)), contentAlignment = Alignment.Center) {
-        Column {
+        // Rulers stay pinned to the top/left edges (like Figma) and scroll with the floor.
+        Column(Modifier.fillMaxSize()) {
             Row {
                 Spacer(Modifier.size(RulerSize))
-                Ruler(horizontal = true, length = w, cells = cols, gridCm = booth.gridCm, highlight = sel?.let { it.x to it.w })
+                Ruler(true, Modifier.width(viewW).height(RulerSize), wPx, cols, booth.gridCm, sel?.let { it.x to it.w }, xOrigin)
             }
             Row {
-                Ruler(horizontal = false, length = h, cells = rows, gridCm = booth.gridCm, highlight = sel?.let { it.y to it.h })
-                Box(Modifier.size(w, h)) { canvas(Modifier.fillMaxSize()) }
+                Ruler(false, Modifier.width(RulerSize).height(viewH), hPx, rows, booth.gridCm, sel?.let { it.y to it.h }, yOrigin)
+                Box(Modifier.size(viewW, viewH).then(scrollMod)) {
+                    Box(Modifier.size(maxOf(viewW, w), maxOf(viewH, h)), contentAlignment = Alignment.TopCenter) {
+                        Box(Modifier.size(w, h)) { canvas(Modifier.fillMaxSize()) }
+                    }
+                }
             }
-        }
-        }
         }
     }
 }
 
 @Composable
-private fun Ruler(horizontal: Boolean, length: Dp, cells: Int, gridCm: Int, highlight: Pair<Int, Int>?) {
+private fun Ruler(
+    horizontal: Boolean, modifier: Modifier, lengthPx: Float, cells: Int, gridCm: Int,
+    highlight: Pair<Int, Int>?, origin: () -> Float,
+) {
     val measurer = rememberTextMeasurer()
     val primary = Palette.Primary
-    val mod = if (horizontal) Modifier.width(length).height(RulerSize) else Modifier.width(RulerSize).height(length)
-    Canvas(mod) {
-        val total = if (horizontal) size.width else size.height
-        val cell = total / cells
+    Canvas(modifier.clipToBounds()) {
+        val o = origin()
+        val cell = lengthPx / cells
         val thick = if (horizontal) size.height else size.width
         highlight?.let { (start, span) ->
-            val a = start.coerceIn(0, cells) * cell
-            val b = (start + span).coerceIn(0, cells) * cell
+            val a = o + start.coerceIn(0, cells) * cell
+            val b = o + (start + span).coerceIn(0, cells) * cell
             if (b > a) {
                 if (horizontal) drawRoundRect(primary.copy(alpha = 0.16f), Offset(a, 2f), Size(b - a, thick - 4f), CornerRadius(4f))
                 else drawRoundRect(primary.copy(alpha = 0.16f), Offset(2f, a), Size(thick - 4f, b - a), CornerRadius(4f))
             }
         }
-        // metre labels every 100 cm when it falls on a grid line, otherwise every ~5 cells
         val every = if (gridCm > 0 && 100 % gridCm == 0) 100 / gridCm else 5
         for (i in 0..cells) {
-            val p = i * cell
+            val p = o + i * cell
             val major = i % every == 0
             val len = if (major) thick * 0.45f else thick * 0.22f
-            if (horizontal) drawLine(RulerInk.copy(alpha = if (major) 0.9f else 0.45f), Offset(p, thick), Offset(p, thick - len), 1.2f)
-            else drawLine(RulerInk.copy(alpha = if (major) 0.9f else 0.45f), Offset(thick, p), Offset(thick - len, p), 1.2f)
+            val ink = RulerInk.copy(alpha = if (major) 0.9f else 0.45f)
+            if (horizontal) drawLine(ink, Offset(p, thick), Offset(p, thick - len), 1.2f)
+            else drawLine(ink, Offset(thick, p), Offset(thick - len, p), 1.2f)
             if (major && i > 0 && cell * every > 22f) {
                 val cm = i * gridCm
                 val label = if (cm % 100 == 0) "${cm / 100}m" else "${cm}cm"
                 val t = measurer.measure(label, TextStyle(color = RulerInk, fontSize = 9.sp, fontWeight = FontWeight.SemiBold))
-                if (horizontal) drawText(t, topLeft = Offset((p - t.size.width - 3f).coerceAtLeast(0f), 1f))
-                else drawText(t, topLeft = Offset(1f, (p - t.size.height - 1f).coerceAtLeast(0f)))
+                if (horizontal) drawText(t, topLeft = Offset(p - t.size.width - 3f, 1f))
+                else drawText(t, topLeft = Offset(1f, p - t.size.height - 1f))
             }
         }
     }
@@ -192,12 +209,15 @@ fun FloatingSelectionBar(
     onMoveInside: (Long) -> Unit,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    onDuplicate: (Long) -> Unit = {},
+    onToggleLock: (Long) -> Unit = {},
+    onRename: (Long) -> Unit = {},
 ) {
     val item = selected?.let { id -> s.items.firstOrNull { it.id == id } }
     val type = item?.let { i -> s.types.firstOrNull { it.id == i.typeId } }
     Surface(modifier, shape = RoundedCornerShape(50), color = Color(0xFF1B2430).copy(alpha = 0.92f), shadowElevation = 8.dp) {
         Row(
-            Modifier.padding(horizontal = 8.dp, vertical = 6.dp).horizontalScroll(rememberScrollState()),
+            Modifier.padding(horizontal = 8.dp, vertical = 6.dp).then(if (compact) Modifier else Modifier.horizontalScroll(rememberScrollState())),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -208,15 +228,39 @@ fun FloatingSelectionBar(
             } else {
                 val outside = s.issues.any { it.type == IssueType.OUT_OF_BOUNDS && item.id in it.itemIds }
                 CategoryBadge(type.category, size = 30.dp)
-                Column(Modifier.padding(start = 8.dp, end = 10.dp)) {
+                Column(Modifier.then(if (compact) Modifier.weight(1f, fill = false) else Modifier).padding(start = 8.dp, end = 10.dp)) {
                     Text(s.labels[item.id] ?: type.name, color = Color.White, style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     Text("${type.widthCm}×${type.depthCm} cm · rotated ${item.rotation}°", color = Color.White.copy(alpha = 0.7f),
-                        style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                        style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
-                if (outside) PillAction(Icons.Default.ZoomOutMap, "Move inside", Palette.Orange, compact) { onMoveInside(item.id) }
-                PillAction(Icons.AutoMirrored.Filled.RotateRight, "Rotate", Color(0xFF4FC3F7), compact) { onRotate(item.id) }
-                PillAction(Icons.Default.Delete, "Delete", Color(0xFFFF8A80), compact) { onRemove(item.id) }
+                if (item.locked) {
+                    PillAction(Icons.Default.Lock, "Unlock", Color(0xFFFFD54F), compact) { onToggleLock(item.id) }
+                    PillAction(Icons.Default.ContentCopy, "Duplicate", Color(0xFFA5D6A7), compact) { onDuplicate(item.id) }
+                } else {
+                    if (outside) PillAction(Icons.Default.ZoomOutMap, "Move inside", Palette.Orange, compact) { onMoveInside(item.id) }
+                    PillAction(Icons.AutoMirrored.Filled.RotateRight, "Rotate", Color(0xFF4FC3F7), compact) { onRotate(item.id) }
+                    if (!compact) {
+                        PillAction(Icons.Default.ContentCopy, "Duplicate", Color(0xFFA5D6A7), false) { onDuplicate(item.id) }
+                        PillAction(Icons.Default.Edit, "Rename", Color(0xFFCE93D8), true) { onRename(item.id) }
+                        PillAction(Icons.Default.LockOpen, "Lock", Color(0xFFFFD54F), true) { onToggleLock(item.id) }
+                    }
+                    PillAction(Icons.Default.Delete, "Delete", Color(0xFFFF8A80), compact) { onRemove(item.id) }
+                    if (compact) {
+                        Box {
+                            var more by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                            PillAction(Icons.Default.MoreHoriz, "More", Color.White, true) { more = true }
+                            androidx.compose.material3.DropdownMenu(more, onDismissRequest = { more = false }) {
+                                androidx.compose.material3.DropdownMenuItem(text = { Text("Duplicate") },
+                                    leadingIcon = { Icon(Icons.Default.ContentCopy, null) }, onClick = { more = false; onDuplicate(item.id) })
+                                androidx.compose.material3.DropdownMenuItem(text = { Text("Rename") },
+                                    leadingIcon = { Icon(Icons.Default.Edit, null) }, onClick = { more = false; onRename(item.id) })
+                                androidx.compose.material3.DropdownMenuItem(text = { Text("Lock") },
+                                    leadingIcon = { Icon(Icons.Default.Lock, null) }, onClick = { more = false; onToggleLock(item.id) })
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -356,6 +400,9 @@ fun InspectorCard(
     onRotate: (Long) -> Unit,
     onRemove: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    onDuplicate: (Long) -> Unit = {},
+    onToggleLock: (Long) -> Unit = {},
+    onRename: (Long) -> Unit = {},
 ) {
     val booth = s.booth ?: return
     val item = selected?.let { id -> s.items.firstOrNull { it.id == id } } ?: return
@@ -374,7 +421,13 @@ fun InspectorCard(
                 CategoryBadge(type.category, size = 36.dp)
                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
                     Text(s.labels[item.id] ?: type.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text("Selected item", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (item.locked) "Locked — unlock to edit" else "Selected item", style = MaterialTheme.typography.labelSmall,
+                        color = if (item.locked) Palette.Orange else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                androidx.compose.material3.IconButton(onClick = { onRename(item.id) }) { Icon(Icons.Default.Edit, "Rename", tint = Palette.Purple) }
+                androidx.compose.material3.IconButton(onClick = { onToggleLock(item.id) }) {
+                    Icon(if (item.locked) Icons.Default.Lock else Icons.Default.LockOpen, if (item.locked) "Unlock" else "Lock",
+                        tint = if (item.locked) Palette.Orange else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -389,9 +442,10 @@ fun InspectorCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 NudgePad(onNudge)
                 Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PanelAction(Icons.AutoMirrored.Filled.RotateRight, "Rotate", Palette.Teal) { onRotate(item.id) }
-                    PanelAction(Icons.Default.Delete, "Delete", ErrorRed) { onRemove(item.id) }
-                    Text("Arrow keys move · R rotates", style = MaterialTheme.typography.labelSmall,
+                    if (!item.locked) PanelAction(Icons.AutoMirrored.Filled.RotateRight, "Rotate", Palette.Teal) { onRotate(item.id) }
+                    PanelAction(Icons.Default.ContentCopy, "Duplicate", Palette.Primary) { onDuplicate(item.id) }
+                    if (!item.locked) PanelAction(Icons.Default.Delete, "Delete", ErrorRed) { onRemove(item.id) }
+                    Text("Arrows move · R rotate · Ctrl+D copy · L lock", style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

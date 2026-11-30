@@ -71,4 +71,52 @@ class BoothViewModelTest {
         until("versions listed") { vm.state.value.versions.isNotEmpty() }
         assertEquals(listOf("Good"), runBlocking { repo.versions(id).first() }.map { it.label })
     }
+
+    private fun BoothViewModel.tableId() = state.value.types.first { it.category == Category.TABLE }.id
+
+    @Test fun duplicateCopiesTypeAndRotationToAFreeCell() {
+        val (vm, id) = loadedVm()
+        var first = 0L
+        vm.addItem(vm.tableId()) { first = it }
+        until("added") { first != 0L }
+        vm.rotateItem(first)
+        until("rotated") { runBlocking { repo.currentItems(id) }.single().rotation == 90 }
+        var copy = 0L
+        vm.duplicateItem(first) { copy = it }
+        until("copied") { copy != 0L }
+        val items = runBlocking { repo.currentItems(id) }
+        val a = items.first { it.id == first }
+        val b = items.first { it.id == copy }
+        assertEquals(a.typeId, b.typeId)
+        assertEquals(90, b.rotation)
+        assertTrue(a.x != b.x || a.y != b.y)
+    }
+
+    @Test fun lockedItemCannotBeMovedRotatedOrDeleted() {
+        val (vm, id) = loadedVm()
+        var item = 0L
+        vm.addItem(vm.tableId()) { item = it }
+        until("added") { item != 0L }
+        vm.setLocked(item, true)
+        until("locked") { runBlocking { repo.currentItems(id) }.single().locked }
+        vm.moveItem(item, 5, 5); vm.rotateItem(item); vm.removeItem(item)
+        val before = runBlocking { repo.currentItems(id) }.single()
+        runBlocking { delay(300) }
+        val after = runBlocking { repo.currentItems(id) }.single()
+        assertEquals(before, after)
+        assertEquals(0 to 0, after.x to after.y)
+        assertEquals(0, after.rotation)
+        vm.setLocked(item, false)
+        vm.moveItem(item, 5, 5)
+        until("moved after unlock") { runBlocking { repo.currentItems(id) }.single().x == 5 }
+    }
+
+    @Test fun renamingAnItemChangesItsLabel() {
+        val (vm, _) = loadedVm()
+        var item = 0L
+        vm.addItem(vm.tableId()) { item = it }
+        until("added") { item != 0L }
+        vm.setNote(item, "  Demo table  ")
+        until("renamed") { vm.state.value.labels[item] == "Demo table" }
+    }
 }

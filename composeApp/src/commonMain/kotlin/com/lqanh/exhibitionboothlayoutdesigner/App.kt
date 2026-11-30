@@ -145,6 +145,9 @@ fun App(repo: BoothRepository) {
                             canRedo = vm.canRedo.collectAsState().value,
                             onUndo = vm::undo,
                             onRedo = vm::redo,
+                            onDuplicate = vm::duplicateItem,
+                            onSetLocked = vm::setLocked,
+                            onSetNote = vm::setNote,
                         )
                     }
                 }

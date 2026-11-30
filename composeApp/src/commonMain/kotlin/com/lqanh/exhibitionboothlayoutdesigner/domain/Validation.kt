@@ -15,7 +15,7 @@ fun itemLabels(types: List<EquipmentType>, items: List<PlacedItem>): Map<Long, S
     return items.filter { it.typeId in byId }
         .groupBy { it.typeId }
         .flatMap { (typeId, list) ->
-            list.sortedBy { it.id }.mapIndexed { i, item -> item.id to "${byId.getValue(typeId).name} #${i + 1}" }
+            list.sortedBy { it.id }.mapIndexed { i, item -> item.id to item.note.ifBlank { "${byId.getValue(typeId).name} #${i + 1}" } }
         }.toMap()
 }
 

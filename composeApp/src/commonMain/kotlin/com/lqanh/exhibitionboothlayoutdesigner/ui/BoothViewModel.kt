@@ -92,7 +92,7 @@ class BoothViewModel(private val repo: BoothRepository, val boothId: Long) : Vie
         onAdded(repo.addItem(boothId, typeId, x, y))
     }
 
-    fun moveItem(id: Long, x: Int, y: Int) = launch { recordUndo(); repo.moveItem(id, x, y) }
+    fun moveItem(id: Long, x: Int, y: Int) = launch { if (isLocked(id)) return@launch; recordUndo(); repo.moveItem(id, x, y) }
 
     /** Moves an item that ended up outside the booth (e.g. after shrinking it) to the first free cell. */
     fun moveInside(id: Long) = launch {
@@ -106,8 +106,25 @@ class BoothViewModel(private val repo: BoothRepository, val boothId: Long) : Vie
         repo.moveItem(id, x, y)
         if (item.rotation != 0) repeat((360 - item.rotation) / 90) { repo.rotateItem(id) }
     }
-    fun rotateItem(id: Long) = launch { recordUndo(); repo.rotateItem(id) }
-    fun removeItem(id: Long) = launch { recordUndo(); repo.removeItem(id) }
+    fun rotateItem(id: Long) = launch { if (isLocked(id)) return@launch; recordUndo(); repo.rotateItem(id) }
+    fun removeItem(id: Long) = launch { if (isLocked(id)) return@launch; recordUndo(); repo.removeItem(id) }
+
+    private suspend fun isLocked(id: Long) = repo.currentItems(boothId).firstOrNull { it.id == id }?.locked == true
+
+    /** Copies an item (type, rotation, note) to the first free cell. */
+    fun duplicateItem(id: Long, onAdded: (Long) -> Unit = {}) = launch("Could not duplicate the item") {
+        val s = state.value
+        val booth = s.booth ?: return@launch
+        val current = repo.currentItems(boothId)
+        val source = current.firstOrNull { it.id == id } ?: return@launch
+        val type = s.types.firstOrNull { it.id == source.typeId } ?: return@launch
+        val (x, y) = firstFreeCell(booth, s.types.associateBy { it.id }, current, type, source.rotation)
+        recordUndo()
+        onAdded(repo.duplicateItem(source, x, y))
+    }
+
+    fun setLocked(id: Long, locked: Boolean) = launch { recordUndo(); repo.setLocked(id, locked) }
+    fun setNote(id: Long, note: String) = launch { recordUndo(); repo.setNote(id, note) }
     fun setInstalled(typeId: Long, qty: Int) = launch { repo.setInstalled(boothId, typeId, qty) }
     fun saveVersion(label: String, now: Long) = launch("Could not save the version") { repo.saveVersion(boothId, label, now) }
     fun restoreVersion(versionId: Long) = launch("Could not restore this version") { recordUndo(); repo.restoreVersion(versionId) }

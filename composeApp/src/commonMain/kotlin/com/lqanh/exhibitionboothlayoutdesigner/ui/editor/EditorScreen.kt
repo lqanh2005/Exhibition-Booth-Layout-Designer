@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.History
@@ -119,6 +120,9 @@ fun EditorScreen(
     canRedo: Boolean = false,
     onUndo: () -> Unit = {},
     onRedo: () -> Unit = {},
+    onDuplicate: (id: Long, onAdded: (Long) -> Unit) -> Unit = { _, _ -> },
+    onSetLocked: (Long, Boolean) -> Unit = { _, _ -> },
+    onSetNote: (Long, String) -> Unit = { _, _ -> },
 ) {
     val booth = s.booth ?: return
     var zoom by rememberSaveable { mutableStateOf(1f) }
@@ -127,6 +131,9 @@ fun EditorScreen(
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     var selected by remember { mutableStateOf(initialSelected) }
+    var renaming by remember { mutableStateOf<Long?>(null) }
+    val duplicate: (Long) -> Unit = { id -> onDuplicate(id) { selected = it } }
+    val toggleLock: (Long) -> Unit = { id -> s.items.firstOrNull { it.id == id }?.let { onSetLocked(id, !it.locked) } }
     val nudge: (Int, Int) -> Unit = { dx, dy ->
         val item = s.items.firstOrNull { it.id == selected }
         val type = item?.let { i -> s.types.firstOrNull { it.id == i.typeId } }
@@ -157,6 +164,9 @@ fun EditorScreen(
                 !ctrl && sel != null && (e.key == Key.Delete || e.key == Key.Backspace) -> { onRemove(sel); true }
                 !ctrl && sel != null && e.key == Key.R -> { onRotate(sel); true }
                 e.key == Key.Escape && sel != null -> { selected = null; true }
+                ctrl && sel != null && e.key == Key.D -> { duplicate(sel); true }
+                !ctrl && sel != null && e.key == Key.L -> { toggleLock(sel); true }
+                sel != null && e.key == Key.F2 -> { renaming = sel; true }
                 !ctrl && sel != null && e.key == Key.DirectionLeft -> { nudge(-1, 0); true }
                 !ctrl && sel != null && e.key == Key.DirectionRight -> { nudge(1, 0); true }
                 !ctrl && sel != null && e.key == Key.DirectionUp -> { nudge(0, -1); true }
@@ -229,7 +239,7 @@ fun EditorScreen(
                             ZoomControls(zoom, { zoom = it }, Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp))
                             FloatingSelectionBar(s, selected, onRotate, onRemove, onMoveInside,
                                 Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp, start = 10.dp, end = 10.dp),
-                                compact = !wide)
+                                compact = !wide, onDuplicate = duplicate, onToggleLock = toggleLock, onRename = { renaming = it })
                         }
                     }
                 }
@@ -239,7 +249,8 @@ fun EditorScreen(
                     board(Modifier.weight(1f).fillMaxHeight())
                     Column(Modifier.width(330.dp).fillMaxHeight().padding(top = 12.dp, end = 12.dp, bottom = 12.dp)
                         .verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        InspectorCard(s, selected, onNudge = nudge, onRotate = onRotate, onRemove = onRemove, modifier = Modifier.fillMaxWidth())
+                        InspectorCard(s, selected, onNudge = nudge, onRotate = onRotate, onRemove = onRemove, modifier = Modifier.fillMaxWidth(),
+                            onDuplicate = duplicate, onToggleLock = toggleLock, onRename = { renaming = it })
                         IssuePanel(s.issues, alwaysOpen = true, onPick = { selected = it }, modifier = Modifier.fillMaxWidth())
                         Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                             elevation = CardDefaults.cardElevation(3.dp)) {
@@ -255,6 +266,14 @@ fun EditorScreen(
                 }
             }
         }
+    }
+
+    renaming?.let { id ->
+        val item = s.items.firstOrNull { it.id == id }
+        if (item == null) renaming = null else RenameDialog(
+            current = item.note, placeholder = s.labels[id] ?: "",
+            onDismiss = { renaming = null }, onSave = { onSetNote(id, it); renaming = null },
+        )
     }
 
     if (showSave) {
@@ -326,4 +345,26 @@ private fun IssuePanel(issues: List<Issue>, alwaysOpen: Boolean, onPick: (Long) 
             }
         }
     }
+}
+
+@Composable
+private fun RenameDialog(current: String, placeholder: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var text by remember { mutableStateOf(current) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Default.Edit, null, tint = Palette.Purple) },
+        title = { Text("Rename item") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.OutlinedTextField(
+                    value = text, onValueChange = { if (it.length <= 40) text = it }, singleLine = true,
+                    label = { Text("Name or note") }, placeholder = { Text(placeholder) },
+                )
+                Text("Leave empty to use the automatic name.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { onSave(text) }) { Text("Save") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }

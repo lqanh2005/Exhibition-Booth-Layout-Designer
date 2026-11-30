@@ -1,8 +1,10 @@
 package com.lqanh.exhibitionboothlayoutdesigner.ui.editor
 
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -77,6 +79,7 @@ fun LayoutCanvas(
     val primary = MaterialTheme.colorScheme.primary
     val measurer = rememberTextMeasurer()
     val icons = rememberCategoryIcons()
+    val lockIcon = androidx.compose.ui.graphics.vector.rememberVectorPainter(androidx.compose.material.icons.Icons.Default.Lock)
 
     var drag by remember { mutableStateOf<Drag?>(null) }
     val currentRects by rememberUpdatedState(rects)
@@ -109,7 +112,7 @@ fun LayoutCanvas(
                     onDragStart = { pos ->
                         cell = cellSizePx(size.width.toFloat(), size.height.toFloat(), currentCols, currentRows)
                         val h = hit(pos, cell)
-                        if (h != null) { drag = Drag(h.id, Offset.Zero); select(h.id) }
+                        if (h != null) { select(h.id); if (!h.locked) drag = Drag(h.id, Offset.Zero) }
                         panning = h == null && pan != null
                     },
                     onDrag = { change, amount ->
@@ -161,6 +164,16 @@ fun LayoutCanvas(
                     r.x * cell + (r.w * cell - layout.size.width) / 2,
                     (r.y + r.h) * cell - layout.size.height - cell * 0.14f,
                 ))
+            }
+        }
+
+        // lock badge on locked items
+        rects.filter { it.first.locked }.forEach { (_, r) ->
+            val bs = (cell * 0.42f).coerceIn(14f, 24f)
+            val c = Offset((r.x + r.w) * cell - bs * 0.75f, r.y * cell + bs * 0.75f)
+            drawCircle(Color(0xFF1B2430).copy(alpha = 0.85f), bs / 2, c)
+            translate(c.x - bs * 0.32f, c.y - bs * 0.32f) {
+                with(lockIcon) { draw(Size(bs * 0.64f, bs * 0.64f), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(0xFFFFD54F))) }
             }
         }
 

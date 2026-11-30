@@ -27,11 +27,12 @@ fun firstFreeCell(
     types: Map<Long, EquipmentType>,
     items: List<PlacedItem>,
     newType: EquipmentType,
+    rotation: Int = 0,
 ): Pair<Int, Int> {
     val occupied = items.mapNotNull { item -> types[item.typeId]?.let { itemRect(item, it, b.gridCm) } }
     val zone = entranceZone(b)
     for (y in 0 until b.rows) for (x in 0 until b.cols) {
-        val r = itemRect(PlacedItem(boothId = b.id, typeId = newType.id, x = x, y = y, rotation = 0), newType, b.gridCm)
+        val r = itemRect(PlacedItem(boothId = b.id, typeId = newType.id, x = x, y = y, rotation = rotation), newType, b.gridCm)
         if (r.inside(b.cols, b.rows) && !r.intersects(zone) && occupied.none { it.intersects(r) }) return x to y
     }
     return 0 to 0

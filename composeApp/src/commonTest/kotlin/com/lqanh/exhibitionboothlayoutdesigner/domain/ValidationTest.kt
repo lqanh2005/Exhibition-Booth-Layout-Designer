@@ -63,4 +63,10 @@ class ValidationTest {
     @Test fun unknownTypeIgnored() {
         assertTrue(validate(B, types, listOf(item(1, 99, 0, 0))).isEmpty())
     }
+
+    @Test fun noteReplacesTheNumberedLabel() {
+        val types = defaultCatalog(1).mapIndexed { i, t -> t.copy(id = i + 1L) }
+        val items = listOf(PlacedItem(1, 1, 1, 0, 0, 0), PlacedItem(2, 1, 1, 3, 0, 0, note = "Demo table"))
+        assertEquals(mapOf(1L to "Table #1", 2L to "Demo table"), itemLabels(types, items))
+    }
 }
