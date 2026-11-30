@@ -8,6 +8,7 @@ import java.io.File
 import java.nio.file.Files
 import java.util.Properties
 import kotlin.test.Test
+import kotlinx.coroutines.flow.first
 import kotlin.test.assertEquals
 
 class DesktopDatabaseTest {
@@ -48,5 +49,30 @@ class DesktopDatabaseTest {
         val again = openDatabaseFile(f)
         assertEquals(1L, again.boothCount())
         again.close()
+    }
+
+    @Test fun version1DatabaseIsUpgradedKeepingItsData() {
+        val f = tempFile()
+        JdbcSqliteDriver("jdbc:sqlite:${f.absolutePath}", Properties()).let { old ->
+            val sql = javaClass.getResource("/schema-v1.sql")!!.readText()
+                .lines().filterNot { it.startsWith("--") }.joinToString(" ")
+            sql.split(";").map { it.trim() }.filter { it.isNotEmpty() }.forEach { old.execute(null, it, 0) }
+            old.execute(null, "INSERT INTO booth VALUES (1, 'Old', 600, 400, 50, 'BOTTOM', 5, 2, 2)", 0)
+            old.execute(null, "INSERT INTO equipment_type VALUES (1, 1, 'Table', 'TABLE', 120, 60, 4)", 0)
+            old.execute(null, "INSERT INTO placed_item VALUES (1, 1, 1, 0, 0, 0)", 0)
+            old.execute(null, "PRAGMA user_version = 1", 0)
+            old.close()
+        }
+        val d = openDatabaseFile(f)
+        assertEquals(AppDatabase.Schema.version, d.userVersion())
+        assertEquals(2L, AppDatabase.Schema.version)
+        val repo = BoothRepository(AppDatabase(d))
+        val item = kotlinx.coroutines.runBlocking { repo.currentItems(1) }.single()
+        assertEquals(false, item.locked)
+        assertEquals("", item.note)
+        val type = kotlinx.coroutines.runBlocking { repo.types(1).first() }.single()
+        assertEquals(0L, type.unitCost)
+        assertEquals(null, type.colorHex)
+        d.close()
     }
 }

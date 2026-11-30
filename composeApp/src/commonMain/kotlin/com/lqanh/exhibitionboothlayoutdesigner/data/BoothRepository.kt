@@ -59,7 +59,7 @@ class BoothRepository(
         if (t.id == 0L) {
             q.transactionWithResult { insertType(t); q.lastInsertId().executeAsOne() }
         } else {
-            q.updateType(t.name, t.category.name, t.widthCm.toLong(), t.depthCm.toLong(), t.availableQty.toLong(), t.id)
+            q.updateType(t.name, t.category.name, t.widthCm.toLong(), t.depthCm.toLong(), t.availableQty.toLong(), t.unitCost, t.colorHex, t.id)
             t.id
         }
     }
@@ -83,13 +83,25 @@ class BoothRepository(
             val types = q.selectTypes(boothId).executeAsList().map { it.id }.toSet()
             q.deleteItemsOfBooth(boothId)
             items.filter { it.typeId in types }.forEach {
-                q.insertItemWithId(it.id, boothId, it.typeId, it.x.toLong(), it.y.toLong(), it.rotation.toLong())
+                q.insertItemWithId(it.id, boothId, it.typeId, it.x.toLong(), it.y.toLong(), it.rotation.toLong(), if (it.locked) 1 else 0, it.note)
             }
         }
     }
 
     /** The layout as stored right now (not waiting for the Flow to emit). */
     suspend fun currentItems(boothId: Long): List<PlacedItem> = withContext(io) { q.selectItems(boothId).executeAsList().map(::toItem) }
+
+    /** Adds a copy of an existing item (same type, rotation and note) at (x, y); returns the new id. */
+    suspend fun duplicateItem(source: PlacedItem, x: Int, y: Int): Long = withContext(io) {
+        q.transactionWithResult {
+            q.insertItemFull(source.boothId, source.typeId, x.toLong(), y.toLong(), source.rotation.toLong(), 0, source.note)
+            q.lastInsertId().executeAsOne()
+        }
+    }
+
+    suspend fun setLocked(id: Long, locked: Boolean) = withContext(io) { q.setLocked(if (locked) 1 else 0, id) }
+
+    suspend fun setNote(id: Long, note: String) = withContext(io) { q.setNote(note.trim().take(40), id) }
 
     suspend fun moveItem(id: Long, x: Int, y: Int) = withContext(io) { q.moveItem(x.toLong(), y.toLong(), id) }
 
@@ -133,14 +145,14 @@ class BoothRepository(
             val existingTypes = q.selectTypes(v.boothId).executeAsList().map { it.id }.toSet()
             q.deleteItemsOfBooth(v.boothId)
             snap.items.filter { it.typeId in existingTypes }.forEach {
-                q.insertItem(v.boothId, it.typeId, it.x.toLong(), it.y.toLong(), it.rotation.toLong())
+                q.insertItemFull(v.boothId, it.typeId, it.x.toLong(), it.y.toLong(), it.rotation.toLong(), if (it.locked) 1 else 0, it.note)
             }
         }
     }
 
     // ---- helpers ----
     private fun insertType(t: EquipmentType) =
-        q.insertType(t.boothId, t.name, t.category.name, t.widthCm.toLong(), t.depthCm.toLong(), t.availableQty.toLong())
+        q.insertType(t.boothId, t.name, t.category.name, t.widthCm.toLong(), t.depthCm.toLong(), t.availableQty.toLong(), t.unitCost, t.colorHex)
 
     private fun updateBoothRow(b: Booth) =
         q.updateBooth(b.name, b.widthCm.toLong(), b.depthCm.toLong(), b.gridCm.toLong(), b.entranceSide.name,
@@ -153,10 +165,11 @@ class BoothRepository(
 
     private fun toType(r: Equipment_type) = EquipmentType(
         r.id, r.boothId, r.name, Category.valueOf(r.category), r.widthCm.toInt(), r.depthCm.toInt(), r.availableQty.toInt(),
+        r.unitCost, r.colorHex,
     )
 
     private fun toItem(r: Placed_item) =
-        PlacedItem(r.id, r.boothId, r.typeId, r.x.toInt(), r.y.toInt(), r.rotation.toInt())
+        PlacedItem(r.id, r.boothId, r.typeId, r.x.toInt(), r.y.toInt(), r.rotation.toInt(), r.locked != 0L, r.note)
 
     private fun toVersion(r: Layout_version) =
         LayoutVersion(r.id, r.boothId, r.label, r.createdAt, decodeSnapshot(r.snapshot))

@@ -27,6 +27,10 @@ data class EquipmentType(
     val widthCm: Int,
     val depthCm: Int,
     val availableQty: Int,
+    /** Rental/purchase cost of one unit, in whole currency units. */
+    val unitCost: Long = 0,
+    /** Optional custom colour as "#RRGGBB"; null = category colour. */
+    val colorHex: String? = null,
 )
 
 @Serializable
@@ -37,6 +41,10 @@ data class PlacedItem(
     val x: Int,
     val y: Int,
     val rotation: Int,
+    /** Locked items cannot be moved, rotated or deleted until unlocked. */
+    val locked: Boolean = false,
+    /** Optional name/note shown instead of "Table #1". */
+    val note: String = "",
 )
 
 /** Half-open rectangle in grid cells: [x, x+w) × [y, y+h). */
