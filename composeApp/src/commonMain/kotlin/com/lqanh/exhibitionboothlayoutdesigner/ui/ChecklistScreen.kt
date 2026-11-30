@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lqanh.exhibitionboothlayoutdesigner.domain.ChecklistRow
 import com.lqanh.exhibitionboothlayoutdesigner.domain.Issue
+import com.lqanh.exhibitionboothlayoutdesigner.domain.errors
 
 @Composable
 fun ChecklistScreen(
@@ -68,14 +69,15 @@ fun ChecklistScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (issues.isNotEmpty()) item {
+            val errors = issues.errors()
+            if (errors.isNotEmpty()) item {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = Palette.ErrorBg),
                     border = BorderStroke(1.dp, ErrorRed.copy(alpha = 0.25f)),
                 ) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Warning, null, tint = ErrorRed, modifier = Modifier.size(20.dp))
-                        Text("Layout has ${count(issues.size, "issue")} — check before installing", Modifier.padding(start = 10.dp),
+                        Text("Layout has ${count(errors.size, "issue")} — check before installing", Modifier.padding(start = 10.dp),
                             color = ErrorRed, fontWeight = FontWeight.SemiBold)
                     }
                 }

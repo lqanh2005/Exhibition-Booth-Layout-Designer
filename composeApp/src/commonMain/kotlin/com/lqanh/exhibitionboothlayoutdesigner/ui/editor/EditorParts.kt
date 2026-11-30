@@ -65,6 +65,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lqanh.exhibitionboothlayoutdesigner.domain.EquipmentType
 import com.lqanh.exhibitionboothlayoutdesigner.domain.IssueType
+import com.lqanh.exhibitionboothlayoutdesigner.domain.errors
+import com.lqanh.exhibitionboothlayoutdesigner.domain.warnings
 import com.lqanh.exhibitionboothlayoutdesigner.domain.cols
 import com.lqanh.exhibitionboothlayoutdesigner.domain.itemRect
 import com.lqanh.exhibitionboothlayoutdesigner.domain.rows
@@ -366,7 +368,7 @@ fun LayoutStatsCard(s: BoothUiState, modifier: Modifier = Modifier) {
                 Column(Modifier.padding(start = 14.dp)) {
                     Text("Floor used", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelMedium)
                     Text(count(s.items.size, "item"), color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text("${booth.cols * booth.rows} cells · ${count(s.issues.size, "issue")}", color = Color.White.copy(alpha = 0.85f),
+                    Text("${booth.cols * booth.rows} cells · ${count(s.issues.errors().size, "issue")} · ${count(s.issues.warnings().size, "warning")}", color = Color.White.copy(alpha = 0.85f),
                         style = MaterialTheme.typography.labelSmall)
                 }
             }

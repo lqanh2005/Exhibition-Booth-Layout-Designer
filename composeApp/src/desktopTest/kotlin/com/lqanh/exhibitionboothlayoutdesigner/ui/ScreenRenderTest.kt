@@ -28,7 +28,7 @@ class ScreenRenderTest {
         val types = defaultCatalog(1).mapIndexed { i, t -> t.copy(id = i + 1L) }
         return BoothUiState(
             loaded = true, booth = booth, types = types, items = items,
-            issues = validate(booth, types, items), stock = remainingStock(types, items),
+            issues = validate(booth, types, items) + com.lqanh.exhibitionboothlayoutdesigner.domain.layoutWarnings(booth, types, items), stock = remainingStock(types, items),
             checklist = buildChecklist(types, items, installed), labels = itemLabels(types, items),
         )
     }
@@ -54,6 +54,14 @@ class ScreenRenderTest {
             when (it.id) { 2L -> it.copy(locked = true); 5L -> it.copy(note = "Info desk"); else -> it }
         }
         EditorScreen(state(items), {}, {}, { _, _ -> }, { _, _, _ -> }, {}, {}, {}, initialSelected = 2)
+    }
+    @Test fun editorWarnings() = shot("editor-warnings") {
+        val items = listOf(
+            PlacedItem(1, 1, 1, 0, 0, 0), PlacedItem(2, 1, 1, 4, 0, 0),                       // tables 50 cm apart
+            PlacedItem(3, 1, 2, 9, 4, 0), PlacedItem(4, 1, 2, 9, 3, 0), PlacedItem(5, 1, 2, 8, 4, 0),
+            PlacedItem(6, 1, 2, 10, 4, 0), PlacedItem(7, 1, 2, 9, 5, 0),                      // chair boxed in by chairs
+        )
+        EditorScreen(state(items), {}, {}, { _, _ -> }, { _, _, _ -> }, {}, {}, {})
     }
     @Test fun editorFixedPhone() = shot("editor-fixed-phone", width = 480, height = 900) { editor(fixedItems) }
 

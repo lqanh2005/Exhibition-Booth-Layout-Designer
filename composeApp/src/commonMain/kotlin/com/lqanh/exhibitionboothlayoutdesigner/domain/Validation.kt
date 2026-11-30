@@ -1,13 +1,21 @@
 package com.lqanh.exhibitionboothlayoutdesigner.domain
 
-enum class IssueType { OVERLAP, BLOCKED_ENTRANCE, OUT_OF_BOUNDS, OVER_STOCK }
+enum class IssueType { OVERLAP, BLOCKED_ENTRANCE, OUT_OF_BOUNDS, OVER_STOCK, NARROW_AISLE, UNREACHABLE }
+
+/** ERROR makes the layout invalid; WARNING is advice. */
+enum class Severity { ERROR, WARNING }
 
 data class Issue(
     val type: IssueType,
     val itemIds: Set<Long>,
     val area: Rect? = null,
     val message: String,
+    val severity: Severity = Severity.ERROR,
 )
+
+val Issue.isWarning: Boolean get() = severity == Severity.WARNING
+fun List<Issue>.errors(): List<Issue> = filter { !it.isWarning }
+fun List<Issue>.warnings(): List<Issue> = filter { it.isWarning }
 
 /** "<type name> #<n>", n = 1-based position among items of the same type ordered by id. */
 fun itemLabels(types: List<EquipmentType>, items: List<PlacedItem>): Map<Long, String> {

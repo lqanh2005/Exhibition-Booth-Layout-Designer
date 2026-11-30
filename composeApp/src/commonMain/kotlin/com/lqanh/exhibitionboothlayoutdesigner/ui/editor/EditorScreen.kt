@@ -85,6 +85,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lqanh.exhibitionboothlayoutdesigner.domain.Issue
+import com.lqanh.exhibitionboothlayoutdesigner.domain.isWarning
+import com.lqanh.exhibitionboothlayoutdesigner.domain.warnings
+import com.lqanh.exhibitionboothlayoutdesigner.domain.errors
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Compress
 import com.lqanh.exhibitionboothlayoutdesigner.domain.IssueType
 import com.lqanh.exhibitionboothlayoutdesigner.domain.cols
 import com.lqanh.exhibitionboothlayoutdesigner.domain.rows
@@ -216,8 +222,11 @@ fun EditorScreen(
                     Column(Modifier.padding(14.dp)) {
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 10.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (s.issues.isEmpty()) TintChip("Valid", Palette.Ok, Icons.Default.CheckCircle)
-                            else TintChip(count(s.issues.size, "issue"), ErrorRed, Icons.Default.Warning)
+                            val errs = s.issues.errors().size
+                            val warns = s.issues.warnings().size
+                            if (errs == 0) TintChip("Valid", Palette.Ok, Icons.Default.CheckCircle)
+                            else TintChip(count(errs, "issue"), ErrorRed, Icons.Default.Warning)
+                            if (warns > 0) TintChip(count(warns, "warning"), Amber, Icons.Default.Info)
                             TintChip("${booth.cols}×${booth.rows} cells", Palette.Primary, Icons.Default.GridOn)
                             TintChip(count(s.items.size, "item"), Palette.Teal, Icons.Default.Inventory2)
                             TintChip("${(floorUsage(s) * 100).toInt()}% floor used", Palette.Orange, Icons.Default.PieChart)
@@ -239,7 +248,7 @@ fun EditorScreen(
                             ZoomControls(zoom, { zoom = it }, Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp))
                             FloatingSelectionBar(s, selected, onRotate, onRemove, onMoveInside,
                                 Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp, start = 10.dp, end = 10.dp),
-                                compact = !wide, onDuplicate = duplicate, onToggleLock = toggleLock, onRename = { renaming = it })
+                                compact = true, onDuplicate = duplicate, onToggleLock = toggleLock, onRename = { renaming = it })
                         }
                     }
                 }
@@ -288,19 +297,27 @@ private fun IssueType.tint(): Color = when (this) {
     IssueType.BLOCKED_ENTRANCE -> ErrorRed
     IssueType.OUT_OF_BOUNDS -> Palette.Purple
     IssueType.OVER_STOCK -> Color(0xFFC2185B)
+    IssueType.NARROW_AISLE, IssueType.UNREACHABLE -> Amber
 }
+
+private val Amber = Color(0xFFF9A825)
 
 private fun IssueType.icon(): ImageVector = when (this) {
     IssueType.OVERLAP -> Icons.Default.ContentCopy
     IssueType.BLOCKED_ENTRANCE -> Icons.Default.Block
     IssueType.OUT_OF_BOUNDS -> Icons.Default.OpenWith
     IssueType.OVER_STOCK -> Icons.Default.Inventory2
+    IssueType.NARROW_AISLE -> Icons.Default.Compress
+    IssueType.UNREACHABLE -> Icons.AutoMirrored.Filled.DirectionsWalk
 }
 
 @Composable
 private fun IssuePanel(issues: List<Issue>, alwaysOpen: Boolean, onPick: (Long) -> Unit, modifier: Modifier = Modifier) {
     var open by rememberSaveable { mutableStateOf(true) }
-    val ok = issues.isEmpty()
+    val errorCount = issues.errors().size
+    val warnCount = issues.warnings().size
+    val ok = errorCount == 0
+    val sorted = issues.sortedBy { it.isWarning }
     Card(
         modifier,
         shape = RoundedCornerShape(22.dp),
@@ -309,27 +326,34 @@ private fun IssuePanel(issues: List<Issue>, alwaysOpen: Boolean, onPick: (Long) 
     ) {
         Row(
             Modifier.fillMaxWidth().background(if (ok) Gradients.Mint else Gradients.Danger)
-                .clickable(enabled = !alwaysOpen && !ok) { open = !open }.padding(horizontal = 14.dp, vertical = 12.dp),
+                .clickable(enabled = !alwaysOpen && issues.isNotEmpty()) { open = !open }.padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(if (ok) Icons.Default.CheckCircle else Icons.Default.Warning, null, tint = Color.White, modifier = Modifier.size(22.dp))
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                Text(if (ok) "Layout is valid" else "${count(issues.size, "issue")} to fix", color = Color.White, fontWeight = FontWeight.Bold,
+                Text(if (ok) "Layout is valid" else "${count(errorCount, "issue")} to fix", color = Color.White, fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleSmall)
-                Text(if (ok) "Ready for setup" else "Tap an issue to select the item", color = Color.White.copy(alpha = 0.85f),
+                Text(
+                    when {
+                        !ok && warnCount > 0 -> "Plus ${count(warnCount, "warning")} · tap one to select the item"
+                        !ok -> "Tap an issue to select the item"
+                        warnCount > 0 -> "Ready for setup · ${count(warnCount, "warning")} to review"
+                        else -> "Ready for setup"
+                    },
+                    color = Color.White.copy(alpha = 0.85f),
                     style = MaterialTheme.typography.labelSmall)
             }
-            if (!alwaysOpen && !ok) Icon(if (open) Icons.Default.ExpandMore else Icons.Default.ExpandLess, null, tint = Color.White)
+            if (!alwaysOpen && issues.isNotEmpty()) Icon(if (open) Icons.Default.ExpandMore else Icons.Default.ExpandLess, null, tint = Color.White)
         }
-        if (ok && alwaysOpen) {
+        if (issues.isEmpty() && alwaysOpen) {
             Text("No overlaps, the entrance is clear, every item is inside the booth and within stock.",
                 Modifier.padding(14.dp),
                 style = MaterialTheme.typography.bodySmall, color = Palette.Ok)
         }
-        if (!ok && (open || alwaysOpen)) {
+        if (issues.isNotEmpty() && (open || alwaysOpen)) {
             Column(Modifier.heightIn(max = if (alwaysOpen) 2000.dp else 132.dp).verticalScroll(rememberScrollState())
                 .padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                issues.forEach { issue ->
+                sorted.forEach { issue ->
                     val ic = issue.type.tint()
                     Row(
                         Modifier.fillMaxWidth().background(ic.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
@@ -338,8 +362,11 @@ private fun IssuePanel(issues: List<Issue>, alwaysOpen: Boolean, onPick: (Long) 
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         IconBadge(issue.type.icon(), ic, size = 26.dp)
-                        Text(issue.message, Modifier.padding(start = 10.dp), style = MaterialTheme.typography.bodyMedium,
-                            color = Color(0xFF3A1E1E), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Column(Modifier.padding(start = 10.dp)) {
+                            Text(issue.message, style = MaterialTheme.typography.bodyMedium,
+                                color = Color(0xFF3A1E1E), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            if (issue.isWarning) Text("Warning · layout still valid", style = MaterialTheme.typography.labelSmall, color = Color(0xFF8D6E00))
+                        }
                     }
                 }
             }

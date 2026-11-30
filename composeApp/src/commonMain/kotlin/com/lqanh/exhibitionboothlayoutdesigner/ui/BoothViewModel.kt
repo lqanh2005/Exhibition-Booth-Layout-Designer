@@ -1,5 +1,7 @@
 package com.lqanh.exhibitionboothlayoutdesigner.ui
 
+import com.lqanh.exhibitionboothlayoutdesigner.domain.layoutWarnings
+
 import com.lqanh.exhibitionboothlayoutdesigner.domain.UndoHistory
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.CancellationException
@@ -48,7 +50,7 @@ class BoothViewModel(private val repo: BoothRepository, val boothId: Long) : Vie
             booth = booth,
             types = types,
             items = items,
-            issues = booth?.let { validate(it, types, items) } ?: emptyList(),
+            issues = booth?.let { validate(it, types, items) + layoutWarnings(it, types, items) } ?: emptyList(),
             stock = remainingStock(types, items),
             checklist = buildChecklist(types, items, installed),
             versions = versions,

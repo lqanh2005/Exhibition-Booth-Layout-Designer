@@ -32,6 +32,7 @@ import com.lqanh.exhibitionboothlayoutdesigner.domain.Booth
 import com.lqanh.exhibitionboothlayoutdesigner.domain.EquipmentType
 import com.lqanh.exhibitionboothlayoutdesigner.domain.Issue
 import com.lqanh.exhibitionboothlayoutdesigner.domain.IssueType
+import com.lqanh.exhibitionboothlayoutdesigner.domain.isWarning
 import com.lqanh.exhibitionboothlayoutdesigner.domain.PlacedItem
 import com.lqanh.exhibitionboothlayoutdesigner.domain.Rect
 import com.lqanh.exhibitionboothlayoutdesigner.domain.cols
@@ -74,7 +75,8 @@ fun LayoutCanvas(
     val rows = booth.rows.coerceAtLeast(1)
     val byId = types.associateBy { it.id }
     val rects = items.mapNotNull { i -> byId[i.typeId]?.let { i to itemRect(i, it, booth.gridCm) } }
-    val errorIds = issues.flatMap { it.itemIds }.toSet()
+    val errorIds = issues.filter { !it.isWarning }.flatMap { it.itemIds }.toSet()
+    val warnIds = issues.filter { it.isWarning }.flatMap { it.itemIds }.toSet() - errorIds
     val blocked = issues.any { it.type == IssueType.BLOCKED_ENTRANCE }
     val primary = MaterialTheme.colorScheme.primary
     val measurer = rememberTextMeasurer()
@@ -143,6 +145,7 @@ fun LayoutCanvas(
             val border = when {
                 item.id in errorIds -> ErrorRed
                 item.id == selectedId -> primary
+                item.id in warnIds -> Color(0xFFF9A825)
                 else -> null
             }
             drawItem(r, cell, type.category, icons[type.category], alpha = if (dragging) 0.35f else 1f,
