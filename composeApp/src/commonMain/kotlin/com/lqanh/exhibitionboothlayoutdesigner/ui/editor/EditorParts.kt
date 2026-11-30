@@ -79,6 +79,10 @@ import com.lqanh.exhibitionboothlayoutdesigner.ui.Palette
 import com.lqanh.exhibitionboothlayoutdesigner.ui.ProgressRing
 import com.lqanh.exhibitionboothlayoutdesigner.ui.SlimBar
 import com.lqanh.exhibitionboothlayoutdesigner.ui.color
+import androidx.compose.material.icons.filled.Payments
+import com.lqanh.exhibitionboothlayoutdesigner.domain.formatMoney
+import com.lqanh.exhibitionboothlayoutdesigner.domain.layoutCost
+import com.lqanh.exhibitionboothlayoutdesigner.ui.tint
 import com.lqanh.exhibitionboothlayoutdesigner.ui.icon
 import com.lqanh.exhibitionboothlayoutdesigner.ui.count
 
@@ -229,7 +233,7 @@ fun FloatingSelectionBar(
                     color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelLarge)
             } else {
                 val outside = s.issues.any { it.type == IssueType.OUT_OF_BOUNDS && item.id in it.itemIds }
-                CategoryBadge(type.category, size = 30.dp)
+                CategoryBadge(type.category, size = 30.dp, color = type.tint())
                 Column(Modifier.then(if (compact) Modifier.weight(1f, fill = false) else Modifier).padding(start = 8.dp, end = 10.dp)) {
                     Text(s.labels[item.id] ?: type.name, color = Color.White, style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -283,7 +287,7 @@ private fun PillAction(icon: ImageVector, label: String, tint: Color, compact: B
 /** Top-down silhouette of an equipment type, drawn to scale inside a small square. */
 @Composable
 private fun ShapePreview(t: EquipmentType, box: Dp, dim: Boolean) {
-    val c = t.category.color()
+    val c = t.tint()
     val icon = androidx.compose.ui.graphics.vector.rememberVectorPainter(t.category.icon())
     Canvas(Modifier.size(box)) {
         val maxSide = maxOf(t.widthCm, t.depthCm).coerceAtLeast(1).toFloat()
@@ -322,7 +326,7 @@ fun LibraryBar(s: BoothUiState, onAdd: (Long) -> Unit) {
                     val left = s.stock[t.id] ?: t.availableQty
                     val over = left < 0
                     val out = left <= 0
-                    val c = t.category.color()
+                    val c = t.tint()
                     Surface(
                         onClick = { onAdd(t.id) },
                         modifier = Modifier.semantics { contentDescription = "Add ${t.name}, $left of ${t.availableQty} left" },
@@ -343,7 +347,8 @@ fun LibraryBar(s: BoothUiState, onAdd: (Long) -> Unit) {
                                             fontWeight = FontWeight.Bold, maxLines = 1)
                                     }
                                 }
-                                Text("${t.widthCm}×${t.depthCm} cm", style = MaterialTheme.typography.labelSmall,
+                                Text("${t.widthCm}×${t.depthCm} cm" + (if (t.unitCost > 0) " · ${formatMoney(t.unitCost)}" else ""),
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             }
                         }
@@ -373,6 +378,17 @@ fun LayoutStatsCard(s: BoothUiState, modifier: Modifier = Modifier) {
                 }
             }
         }
+        val cost = layoutCost(s.types, s.items)
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp).background(Palette.Ok.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Payments, null, tint = Palette.Ok, modifier = Modifier.size(20.dp))
+            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                Text("Layout cost", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(formatMoney(cost), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Palette.Ok)
+            }
+            if (cost == 0L) Text("set prices in the catalog", style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         val byType = s.items.groupingBy { it.typeId }.eachCount()
         val placed = s.types.filter { (byType[it.id] ?: 0) > 0 }
         if (placed.isNotEmpty()) {
@@ -382,9 +398,9 @@ fun LayoutStatsCard(s: BoothUiState, modifier: Modifier = Modifier) {
             placed.forEach { t ->
                 val n = byType[t.id] ?: 0
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(10.dp).background(t.category.color(), CircleShape))
+                    Box(Modifier.size(10.dp).background(t.tint(), CircleShape))
                     Text(t.name, Modifier.width(96.dp).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall, maxLines = 1)
-                    SlimBar(n / max, t.category.color(), Modifier.weight(1f), height = 6.dp)
+                    SlimBar(n / max, t.tint(), Modifier.weight(1f), height = 6.dp)
                     Text("$n", Modifier.width(28.dp).padding(start = 8.dp), style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold)
                 }
@@ -420,7 +436,7 @@ fun InspectorCard(
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CategoryBadge(type.category, size = 36.dp)
+                CategoryBadge(type.category, size = 36.dp, color = type.tint())
                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
                     Text(s.labels[item.id] ?: type.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(if (item.locked) "Locked — unlock to edit" else "Selected item", style = MaterialTheme.typography.labelSmall,

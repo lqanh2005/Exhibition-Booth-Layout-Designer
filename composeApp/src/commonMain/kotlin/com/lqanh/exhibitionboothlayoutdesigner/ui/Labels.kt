@@ -47,9 +47,9 @@ fun Category.icon(): ImageVector = when (this) {
 
 /** Category icon on a rounded tile in the category colour. */
 @Composable
-fun CategoryBadge(category: Category, size: Dp = 36.dp, modifier: Modifier = Modifier) {
+fun CategoryBadge(category: Category, size: Dp = 36.dp, modifier: Modifier = Modifier, color: Color = category.color()) {
     Box(
-        modifier.size(size).background(category.color(), RoundedCornerShape(size * 0.28f)),
+        modifier.size(size).background(color, RoundedCornerShape(size * 0.28f)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(category.icon(), contentDescription = null, tint = Color.White, modifier = Modifier.size(size * 0.6f))

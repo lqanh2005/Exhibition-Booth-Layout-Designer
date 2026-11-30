@@ -210,6 +210,8 @@ private fun BoothCard(repo: BoothRepository, b: Booth, accent: Color, onOpen: ()
                 Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     TintChip(count(items.size, "item"), accent, Icons.Default.Inventory2)
                     TintChip(b.entranceSide.label(), Palette.Purple, Icons.Default.MeetingRoom)
+                    val cost = com.lqanh.exhibitionboothlayoutdesigner.domain.layoutCost(types, items)
+                    if (cost > 0) TintChip(com.lqanh.exhibitionboothlayoutdesigner.domain.formatMoney(cost), Palette.Ok)
                 }
             }
             IconButton(onClick = onDelete) { Icon(Icons.Default.DeleteOutline, "Delete", tint = MaterialTheme.colorScheme.onSurfaceVariant) }

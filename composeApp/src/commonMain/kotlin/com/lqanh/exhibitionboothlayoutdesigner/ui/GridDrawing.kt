@@ -94,13 +94,14 @@ fun DrawScope.drawEntrance(zone: Rect, cell: Float, blocked: Boolean, measurer: 
 fun DrawScope.drawItem(
     r: Rect, cell: Float, category: Category, icon: Painter?,
     alpha: Float = 1f, border: Color? = null, borderWidth: Float = 3f,
+    color: Color = category.color(),
 ) {
     val inset = cell * 0.07f
     val topLeft = Offset(r.x * cell + inset, r.y * cell + inset)
     val size = Size(r.w * cell - 2 * inset, r.h * cell - 2 * inset)
     val radius = CornerRadius(cell * 0.18f)
     drawRoundRect(Color.Black.copy(alpha = 0.10f * alpha), topLeft + Offset(0f, cell * 0.05f), size, radius)
-    drawRoundRect(category.color().copy(alpha = alpha), topLeft, size, radius)
+    drawRoundRect(color.copy(alpha = alpha), topLeft, size, radius)
     if (border != null) drawRoundRect(border, topLeft, size, radius, style = Stroke(borderWidth))
     if (icon != null) {
         val s = minOf(size.width, size.height, cell * 0.9f) * 0.62f
@@ -136,7 +137,7 @@ fun GridPreview(
         if (zone != null) drawEntrance(zone, cell, blocked = false, measurer = if (showLabel) measurer else null)
         items.forEach { item ->
             val t = byId[item.typeId] ?: return@forEach
-            drawItem(itemRect(item, t, booth.gridCm), cell, t.category, icons[t.category])
+            drawItem(itemRect(item, t, booth.gridCm), cell, t.category, icons[t.category], color = t.tint())
         }
     }
 }

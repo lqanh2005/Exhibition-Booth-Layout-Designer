@@ -40,6 +40,7 @@ import com.lqanh.exhibitionboothlayoutdesigner.domain.entranceZone
 import com.lqanh.exhibitionboothlayoutdesigner.domain.itemRect
 import com.lqanh.exhibitionboothlayoutdesigner.domain.rows
 import com.lqanh.exhibitionboothlayoutdesigner.ui.ErrorRed
+import com.lqanh.exhibitionboothlayoutdesigner.ui.tint
 import com.lqanh.exhibitionboothlayoutdesigner.ui.drawEntrance
 import com.lqanh.exhibitionboothlayoutdesigner.ui.drawFloor
 import com.lqanh.exhibitionboothlayoutdesigner.ui.drawItem
@@ -148,7 +149,7 @@ fun LayoutCanvas(
                 item.id in warnIds -> Color(0xFFF9A825)
                 else -> null
             }
-            drawItem(r, cell, type.category, icons[type.category], alpha = if (dragging) 0.35f else 1f,
+            drawItem(r, cell, type.category, icons[type.category], color = type.tint(), alpha = if (dragging) 0.35f else 1f,
                 border = border, borderWidth = if (item.id == selectedId || item.id in errorIds) 5f else 3f)
             if (item.id == selectedId && item.id in errorIds) {
                 // selected + in error: outer primary ring around the red border
@@ -207,7 +208,7 @@ fun LayoutCanvas(
             rects.firstOrNull { it.first.id == d.id }?.let { (item, r) ->
                 val (gx, gy) = dropTarget(r, d.total, cell, cols, rows)
                 val type = byId.getValue(item.typeId)
-                drawItem(Rect(gx, gy, r.w, r.h), cell, type.category, icons[type.category], alpha = 0.75f,
+                drawItem(Rect(gx, gy, r.w, r.h), cell, type.category, icons[type.category], color = type.tint(), alpha = 0.75f,
                     border = primary, borderWidth = 4f)
             }
         }

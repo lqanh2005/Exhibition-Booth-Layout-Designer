@@ -13,19 +13,26 @@ import kotlin.test.Test
 
 /** Not assertions — renders screens to build/screenshots for manual review. */
 class ScreenRenderTest {
+
+    /** Demo catalog: prices on a few types and a custom colour on the display board. */
+    private fun demoTypes() = defaultCatalog(1).mapIndexed { i, t -> t.copy(id = i + 1L) }.map {
+        when (it.id) {
+            1L -> it.copy(unitCost = 150); 2L -> it.copy(unitCost = 20)
+            3L -> it.copy(unitCost = 80, colorHex = "#D81B60"); 5L -> it.copy(unitCost = 300); else -> it
+        }
+    }
     @Test fun setupScreen() = shot("setup", width = 480, height = 1000) {
         BoothSetupScreen(NewBoothDefaults, isNew = true, onBack = {}, onSave = {})
     }
 
     @Test fun catalogScreen() = shot("catalog", width = 480, height = 800) {
-        val types = com.lqanh.exhibitionboothlayoutdesigner.domain.defaultCatalog(1)
-            .mapIndexed { i, t -> t.copy(id = i + 1L) }
+        val types = demoTypes()
         CatalogScreen(types, mapOf(1L to 5, 2L to 2), onBack = {}, onSave = {}, onDelete = {})
     }
 
     private fun state(items: List<PlacedItem>, installed: Map<Long, Int> = mapOf(1L to 2)): BoothUiState {
         val booth = NewBoothDefaults.copy(id = 1, name = "Robotics Club Booth")
-        val types = defaultCatalog(1).mapIndexed { i, t -> t.copy(id = i + 1L) }
+        val types = demoTypes()
         return BoothUiState(
             loaded = true, booth = booth, types = types, items = items,
             issues = validate(booth, types, items) + com.lqanh.exhibitionboothlayoutdesigner.domain.layoutWarnings(booth, types, items), stock = remainingStock(types, items),

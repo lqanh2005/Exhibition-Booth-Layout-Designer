@@ -45,6 +45,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.lqanh.exhibitionboothlayoutdesigner.domain.Category
 import com.lqanh.exhibitionboothlayoutdesigner.domain.EquipmentType
+import androidx.compose.foundation.border
+import com.lqanh.exhibitionboothlayoutdesigner.domain.CURRENCY
+import com.lqanh.exhibitionboothlayoutdesigner.domain.formatMoney
 
 @Composable
 fun CatalogScreen(
@@ -88,11 +91,12 @@ fun CatalogScreen(
                     }
                     val total = types.sumOf { it.availableQty }
                     val placedAll = types.sumOf { placedCount[it.id] ?: 0 }
+                    val cost = types.sumOf { it.unitCost * (placedCount[it.id] ?: 0) }
                     Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         HeroStat("${types.size}", "Types", Modifier.weight(1f))
-                        HeroStat("$total", "Available", Modifier.weight(1f))
+                        HeroStat("$total", "Stock", Modifier.weight(1f))
                         HeroStat("$placedAll", "Placed", Modifier.weight(1f))
-                        HeroStat("${(total - placedAll).coerceAtLeast(0)}", "Remaining", Modifier.weight(1f))
+                        HeroStat(formatMoney(cost), "Layout cost", Modifier.weight(1.4f))
                     }
                 }
             }
@@ -102,20 +106,26 @@ fun CatalogScreen(
                 Card(
                     Modifier.fillMaxWidth().clickable { editing = t },
                     shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.lerp(Color.White, t.category.color(), 0.07f)),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, t.category.color().copy(alpha = 0.25f)),
+                    colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.lerp(Color.White, t.tint(), 0.07f)),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, t.tint().copy(alpha = 0.25f)),
                     elevation = CardDefaults.cardElevation(1.dp),
                 ) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CategoryBadge(t.category, size = 48.dp)
+                        CategoryBadge(t.category, size = 48.dp, color = t.tint())
                         Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(t.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 if (t.name != t.category.label()) TintChip(t.category.label(), t.category.color())
                                 TintChip("${t.widthCm}×${t.depthCm} cm", Palette.Muted)
                             }
+                            Text(
+                                if (t.unitCost > 0) "${formatMoney(t.unitCost)}/unit · ${formatMoney(t.unitCost * placed)} total" else "No price set",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (t.unitCost > 0) Palette.Ok else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
                             SlimBar(if (t.availableQty == 0) 0f else placed.toFloat() / t.availableQty,
-                                if (over) ErrorRed else t.category.color(), Modifier.padding(top = 2.dp), height = 5.dp)
+                                if (over) ErrorRed else t.tint(), Modifier.padding(top = 2.dp), height = 5.dp)
                         }
                         Column(Modifier.padding(start = 12.dp), horizontalAlignment = Alignment.End) {
                             Text("$placed / ${t.availableQty}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
@@ -157,6 +167,8 @@ private fun TypeDialog(initial: EquipmentType, onDismiss: () -> Unit, onSave: (E
     var width by remember { mutableStateOf(initial.widthCm.toString()) }
     var depth by remember { mutableStateOf(initial.depthCm.toString()) }
     var qty by remember { mutableStateOf(initial.availableQty.toString()) }
+    var cost by remember { mutableStateOf(if (initial.unitCost == 0L) "" else initial.unitCost.toString()) }
+    var colorHex by remember { mutableStateOf(initial.colorHex) }
     var menu by remember { mutableStateOf(false) }
 
     val errors = buildList {
@@ -167,7 +179,7 @@ private fun TypeDialog(initial: EquipmentType, onDismiss: () -> Unit, onSave: (E
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { CategoryBadge(category, size = 40.dp) },
+        icon = { CategoryBadge(category, size = 40.dp, color = parseHexColor(colorHex) ?: category.color()) },
         title = { Text(if (initial.id == 0L) "Add equipment" else "Edit equipment") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -189,16 +201,36 @@ private fun TypeDialog(initial: EquipmentType, onDismiss: () -> Unit, onSave: (E
                     NumberField("Width", width, { width = it }, Modifier.weight(1f), suffix = "cm")
                     NumberField("Depth", depth, { depth = it }, Modifier.weight(1f), suffix = "cm")
                 }
-                NumberField("Available quantity", qty, { qty = it }, Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NumberField("Available quantity", qty, { qty = it }, Modifier.weight(1f))
+                    NumberField("Unit cost", cost, { cost = it }, Modifier.weight(1f), maxDigits = 7, prefix = CURRENCY)
+                }
+                Text("Colour", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Swatch(category.color(), selected = colorHex == null, label = "A") { colorHex = null }
+                    TypeSwatches.forEach { c -> Swatch(c, selected = colorHex == c.toHex()) { colorHex = c.toHex() } }
+                }
                 errors.forEach { Text("• $it", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         },
         confirmButton = {
             TextButton(enabled = errors.isEmpty(), onClick = {
                 onSave(initial.copy(name = name.trim(), category = category, widthCm = width.toIntOrZero(),
-                    depthCm = depth.toIntOrZero(), availableQty = qty.toIntOrZero()))
+                    depthCm = depth.toIntOrZero(), availableQty = qty.toIntOrZero(),
+                    unitCost = cost.toLongOrNull() ?: 0L, colorHex = colorHex))
             }) { Text("Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+@Composable
+private fun Swatch(color: Color, selected: Boolean, label: String? = null, onClick: () -> Unit) {
+    Box(
+        Modifier.size(28.dp).background(color, androidx.compose.foundation.shape.CircleShape)
+            .then(if (selected) Modifier.border(3.dp, Color.White, androidx.compose.foundation.shape.CircleShape)
+                .border(5.dp, color.copy(alpha = 0.5f), androidx.compose.foundation.shape.CircleShape) else Modifier)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { if (label != null) Text(label, color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) }
 }

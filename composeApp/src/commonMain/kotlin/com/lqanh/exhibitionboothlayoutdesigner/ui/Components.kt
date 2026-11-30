@@ -36,12 +36,13 @@ const val MAX_NUMBER_INPUT = 9999
 
 /** Integer text field that keeps the raw text so the user can clear it while typing. */
 @Composable
-fun NumberField(label: String, text: String, onText: (String) -> Unit, modifier: Modifier = Modifier, suffix: String? = null) {
+fun NumberField(label: String, text: String, onText: (String) -> Unit, modifier: Modifier = Modifier, suffix: String? = null, maxDigits: Int = 4, prefix: String? = null) {
     OutlinedTextField(
         value = text,
-        onValueChange = { v -> if (v.isEmpty() || v.all { it.isDigit() } && v.length <= 4) onText(v) },
+        onValueChange = { v -> if (v.isEmpty() || v.all { it.isDigit() } && v.length <= maxDigits) onText(v) },
         label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         suffix = suffix?.let { { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+        prefix = prefix?.let { { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = modifier,
