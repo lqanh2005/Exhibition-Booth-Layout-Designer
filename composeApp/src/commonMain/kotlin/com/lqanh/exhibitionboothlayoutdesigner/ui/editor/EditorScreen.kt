@@ -87,6 +87,7 @@ import com.lqanh.exhibitionboothlayoutdesigner.domain.Issue
 import com.lqanh.exhibitionboothlayoutdesigner.domain.IssueType
 import com.lqanh.exhibitionboothlayoutdesigner.domain.cols
 import com.lqanh.exhibitionboothlayoutdesigner.domain.rows
+import com.lqanh.exhibitionboothlayoutdesigner.domain.itemRect
 import com.lqanh.exhibitionboothlayoutdesigner.ui.BackTopBar
 import com.lqanh.exhibitionboothlayoutdesigner.ui.BoothUiState
 import com.lqanh.exhibitionboothlayoutdesigner.ui.CategoryBadge
@@ -126,6 +127,13 @@ fun EditorScreen(
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     var selected by remember { mutableStateOf(initialSelected) }
+    val nudge: (Int, Int) -> Unit = { dx, dy ->
+        val item = s.items.firstOrNull { it.id == selected }
+        val type = item?.let { i -> s.types.firstOrNull { it.id == i.typeId } }
+        if (item != null && type != null) {
+            nudgeTarget(itemRect(item, type, booth.gridCm), dx, dy, booth.cols, booth.rows)?.let { (x, y) -> onMove(item.id, x, y) }
+        }
+    }
     var showSave by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     // Clear the selection only when an item we had seen is removed (a just-added id may not be in state yet).
@@ -149,6 +157,10 @@ fun EditorScreen(
                 !ctrl && sel != null && (e.key == Key.Delete || e.key == Key.Backspace) -> { onRemove(sel); true }
                 !ctrl && sel != null && e.key == Key.R -> { onRotate(sel); true }
                 e.key == Key.Escape && sel != null -> { selected = null; true }
+                !ctrl && sel != null && e.key == Key.DirectionLeft -> { nudge(-1, 0); true }
+                !ctrl && sel != null && e.key == Key.DirectionRight -> { nudge(1, 0); true }
+                !ctrl && sel != null && e.key == Key.DirectionUp -> { nudge(0, -1); true }
+                !ctrl && sel != null && e.key == Key.DirectionDown -> { nudge(0, 1); true }
                 else -> false
             }
         },
@@ -211,7 +223,7 @@ fun EditorScreen(
                                         onPan = { d -> hScroll.dispatchRawDelta(-d.x); vScroll.dispatchRawDelta(-d.y) },
                                     )
                                 },
-                                modifier = Modifier.fillMaxSize(), bottomInset = 58.dp,
+                                modifier = Modifier.fillMaxSize(), bottomInset = 58.dp, endInset = 52.dp,
                                 zoom = zoom, hScroll = hScroll, vScroll = vScroll,
                             )
                             ZoomControls(zoom, { zoom = it }, Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp))
@@ -227,11 +239,12 @@ fun EditorScreen(
                     board(Modifier.weight(1f).fillMaxHeight())
                     Column(Modifier.width(330.dp).fillMaxHeight().padding(top = 12.dp, end = 12.dp, bottom = 12.dp)
                         .verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        InspectorCard(s, selected, onNudge = nudge, onRotate = onRotate, onRemove = onRemove, modifier = Modifier.fillMaxWidth())
+                        IssuePanel(s.issues, alwaysOpen = true, onPick = { selected = it }, modifier = Modifier.fillMaxWidth())
                         Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                             elevation = CardDefaults.cardElevation(3.dp)) {
                             LayoutStatsCard(s, Modifier.padding(12.dp))
                         }
-                        IssuePanel(s.issues, alwaysOpen = true, onPick = { selected = it }, modifier = Modifier.fillMaxWidth())
                     }
                 }
             } else {

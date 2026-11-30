@@ -2,6 +2,7 @@ package com.lqanh.exhibitionboothlayoutdesigner.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -197,10 +198,28 @@ private fun ChecklistCard(row: ChecklistRow, onSetInstalled: (Long, Int) -> Unit
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Icons.Default.Warning, null, tint = ErrorRed, modifier = Modifier.size(18.dp))
-                    Text("${row.surplus} extra — remove", Modifier.padding(start = 6.dp), color = ErrorRed, fontWeight = FontWeight.Bold)
+                    Text("${row.surplus} extra — remove", Modifier.weight(1f).padding(start = 6.dp), color = ErrorRed, fontWeight = FontWeight.Bold)
+                    QuickAction("Set to ${row.required}", Icons.Default.Remove, ErrorRed) { onSetInstalled(row.typeId, row.required) }
+                }
+            } else if (row.remaining > 0) {
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.End) {
+                    QuickAction("Mark all ${row.required} installed", Icons.Default.CheckCircle, Palette.Ok) { onSetInstalled(row.typeId, row.required) }
                 }
             }
             }
         }
+    }
+}
+
+/** Small one-tap action pill (like Todoist's quick complete). */
+@Composable
+private fun QuickAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, color: Color, onClick: () -> Unit) {
+    Row(
+        Modifier.background(color.copy(alpha = 0.10f), androidx.compose.foundation.shape.RoundedCornerShape(50))
+            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = color, modifier = Modifier.size(16.dp))
+        Text(" $label", color = color, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
     }
 }

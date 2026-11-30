@@ -25,6 +25,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.RotateRight
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.ZoomOutMap
@@ -92,7 +96,7 @@ fun floorUsage(s: BoothUiState): Float {
 @Composable
 fun BoardWithRulers(
     s: BoothUiState, selected: Long?, canvas: @Composable (Modifier) -> Unit,
-    modifier: Modifier = Modifier, bottomInset: Dp = 0.dp,
+    modifier: Modifier = Modifier, bottomInset: Dp = 0.dp, endInset: Dp = 0.dp,
     zoom: Float = 1f,
     hScroll: androidx.compose.foundation.ScrollState? = null,
     vScroll: androidx.compose.foundation.ScrollState? = null,
@@ -112,7 +116,7 @@ fun BoardWithRulers(
                 while (x < size.width) { drawCircle(Color(0xFFCAD6E6), 1.2f, Offset(x, y)); x += step }
                 y += step
             }
-        }.padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 10.dp + bottomInset),
+        }.padding(start = 10.dp, end = 10.dp + endInset, top = 10.dp, bottom = 10.dp + bottomInset),
         contentAlignment = Alignment.Center,
     ) {
         val boxW = maxWidth
@@ -340,5 +344,103 @@ fun LayoutStatsCard(s: BoothUiState, modifier: Modifier = Modifier) {
                 }
             }
         }
+    }
+}
+
+/** Figma-style properties panel for the selected item: size, position, nudge pad, actions. */
+@Composable
+fun InspectorCard(
+    s: BoothUiState,
+    selected: Long?,
+    onNudge: (dx: Int, dy: Int) -> Unit,
+    onRotate: (Long) -> Unit,
+    onRemove: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val booth = s.booth ?: return
+    val item = selected?.let { id -> s.items.firstOrNull { it.id == id } } ?: return
+    val type = s.types.firstOrNull { it.id == item.typeId } ?: return
+    val rect = itemRect(item, type, booth.gridCm)
+    val rot = item.rotation == 90 || item.rotation == 270
+    val c = type.category.color()
+    androidx.compose.material3.Card(
+        modifier,
+        shape = RoundedCornerShape(22.dp),
+        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = androidx.compose.material3.CardDefaults.cardElevation(3.dp),
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CategoryBadge(type.category, size = 36.dp)
+                Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                    Text(s.labels[item.id] ?: type.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("Selected item", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PropBox("W", "${if (rot) type.depthCm else type.widthCm} cm", c, Modifier.weight(1f))
+                PropBox("D", "${if (rot) type.widthCm else type.depthCm} cm", c, Modifier.weight(1f))
+                PropBox("↻", "${item.rotation}°", c, Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PropBox("X", com.lqanh.exhibitionboothlayoutdesigner.ui.metres(rect.x * booth.gridCm), Palette.Primary, Modifier.weight(1f))
+                PropBox("Y", com.lqanh.exhibitionboothlayoutdesigner.ui.metres(rect.y * booth.gridCm), Palette.Primary, Modifier.weight(1f))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                NudgePad(onNudge)
+                Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PanelAction(Icons.AutoMirrored.Filled.RotateRight, "Rotate", Palette.Teal) { onRotate(item.id) }
+                    PanelAction(Icons.Default.Delete, "Delete", ErrorRed) { onRemove(item.id) }
+                    Text("Arrow keys move · R rotates", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PropBox(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
+    Row(
+        modifier.background(color.copy(alpha = 0.08f), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = color, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        Text(value, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+    }
+}
+
+@Composable
+private fun NudgePad(onNudge: (Int, Int) -> Unit) {
+    @Composable
+    fun key(icon: ImageVector, desc: String, dx: Int, dy: Int) {
+        Box(
+            Modifier.size(34.dp).background(Palette.Primary.copy(alpha = 0.10f), RoundedCornerShape(10.dp))
+                .clickable { onNudge(dx, dy) },
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, desc, tint = Palette.Primary, modifier = Modifier.size(20.dp)) }
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        key(Icons.Default.KeyboardArrowUp, "Move up", 0, -1)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            key(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Move left", -1, 0)
+            Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(8.dp).background(Palette.Primary.copy(alpha = 0.4f), CircleShape))
+            }
+            key(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Move right", 1, 0)
+        }
+        key(Icons.Default.KeyboardArrowDown, "Move down", 0, 1)
+    }
+}
+
+@Composable
+private fun PanelAction(icon: ImageVector, label: String, color: Color, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(color.copy(alpha = 0.10f), RoundedCornerShape(12.dp)).clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = color, modifier = Modifier.size(18.dp))
+        Text(" $label", color = color, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
     }
 }
