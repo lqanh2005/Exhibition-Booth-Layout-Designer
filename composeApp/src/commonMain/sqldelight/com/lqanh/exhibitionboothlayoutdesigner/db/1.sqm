@@ -1,5 +1,0 @@
--- Version 1 -> 2: item lock + note, equipment cost + custom colour.
-ALTER TABLE placed_item ADD COLUMN locked INTEGER NOT NULL DEFAULT 0;
-ALTER TABLE placed_item ADD COLUMN note TEXT NOT NULL DEFAULT '';
-ALTER TABLE equipment_type ADD COLUMN unitCost INTEGER NOT NULL DEFAULT 0;
-ALTER TABLE equipment_type ADD COLUMN colorHex TEXT;

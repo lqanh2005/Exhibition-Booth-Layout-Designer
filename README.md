@@ -2,93 +2,113 @@
 
 <img src="docs/app-icon.png" width="96" alt="App icon">
 
-A cross-platform app (Compose Multiplatform) for laying out an exhibition booth on a grid, checking the layout for problems, and tracking the setup checklist.
-
-The same code runs on:
-- **Android**
-- **Windows desktop**
-- **iOS**: the target is declared, but building it needs a Mac.
+A cross-platform mobile app (**Flutter / Dart**, one codebase for **Android and iOS**) for laying out an exhibition booth on a grid, checking the layout for problems, and tracking the setup checklist.
 
 ## Running the app
 
-Requirements: JDK 17 or newer and the Android SDK (already installed if you use Android Studio).
+Requirements: Flutter 3.41+ (Dart 3.11), Android Studio / Android SDK for Android, Xcode on a Mac for iOS.
 
 | Purpose | Command |
 |---|---|
-| Run the desktop (Windows) app | `.\gradlew.bat :composeApp:run` |
-| Install on an Android emulator or phone | `.\gradlew.bat :composeApp:installDebug` |
-| Run all tests | `.\gradlew.bat :composeApp:desktopTest` |
+| Get packages | `flutter pub get` |
+| Run on an Android emulator or phone | `flutter run -d <device>` (list devices with `flutter devices`) |
+| Run on Windows (handy when no emulator is available) | `flutter run -d windows` |
+| Run all tests | `flutter test` |
+| Build an Android APK | `flutter build apk --release` |
+| Build for iOS (Mac only) | `flutter build ios` |
 
-In Android Studio, pick the `composeApp` configuration and press Run to start the Android app.
+## Packages
 
-Where data is stored (SQLite):
-- Android: the app's private storage.
-- Desktop: `%USERPROFILE%\.exhibition-booth\booth.db`.
+| Need | Package | Android | iOS |
+|---|---|---|---|
+| Navigation between screens | `go_router` | ✓ | ✓ |
+| Local database (booths, catalog, layout, progress, versions) | `sqflite` (`sqflite_common_ffi` on Windows and in tests) | ✓ | ✓ |
+| User preferences | `shared_preferences` | ✓ | ✓ |
+| Device integration: system share sheet (layout image + summary) | `share_plus`, `path_provider` | ✓ | ✓ |
+| Device integration: vibration on drop and on new errors | `HapticFeedback` (Flutter SDK) | ✓ | ✓ |
+| State shared between screens | `provider` (`ChangeNotifier`) | ✓ | ✓ |
 
 ## Structure
 
 ```
-composeApp/src/
-  commonMain/kotlin/.../domain/   Model, grid geometry, validation, checklist (pure Kotlin, tested)
-  commonMain/kotlin/.../data/     BoothRepository (SQLDelight)
-  commonMain/kotlin/.../ui/       Compose screens shared by every platform
-  commonMain/sqldelight/          Database schema
-  androidMain/, desktopMain/, iosMain/   Per-platform entry points and SQLite drivers
-  commonTest/, desktopTest/       Unit tests, end-to-end UI tests, screenshots
-tools/make_icon.py                Generates the app icon (Android + desktop)
+lib/
+  main.dart                 opens the SQLite database and preferences, starts the app
+  app.dart                  routes (go_router), providers, one BoothController per open booth
+  domain/                   pure Dart, no Flutter: the rules (fully unit-tested)
+    model.dart              Booth, EquipmentType, PlacedItem, GridRect
+    geometry.dart           cells, entrance zone, rotation, first free cell, booth input validation
+    validation.dart         errors (overlap, blocked entrance, out of bounds, over stock) and warnings
+    planning.dart           checklist, stock, cost, versions (snapshot + diff), undo history
+  data/
+    booth_repository.dart   SQLite schema and all reads/writes; announces every change
+    app_settings.dart       preferences: role, sort order, default grid, aisle width, labels, haptics
+  state/booth_controller.dart   loads a booth, recomputes issues/checklist, runs actions one at a time
+  ui/                       screens, the booth painter, the editor canvas
+test/
+  domain_test.dart          rules: the 4 error types, warnings, checklist (incl. surplus), cost, diff, undo
+  repository_test.dart      database, data kept after closing and reopening, restore keeps progress
+  app_flow_test.dart        the real app on a phone-sized screen: create booth, drag into the entrance, …
 ```
+
+## Screens
+
+```
+Booth list ──► New booth (setup form)
+   │  └─► Settings (role, preferences)
+   ▼
+Layout editor ──► Checklist
+   ├─► Booth setup      ├─► Equipment catalog
+   └─► Versions (save, restore, compare)   └─► Share layout (system share sheet)
+```
+
+## Roles
+
+The topic has two users; **Settings → Role** switches between them for testing (the choice is kept after a restart):
+- **Designer**: creates booths, edits the catalog and the layout, saves and restores versions.
+- **Installer** (setup crew): sees the layout read-only and records installed equipment on the checklist.
+
+## Main rule (example for the essay)
+
+Booth 600 × 400 cm with a 50 cm grid → 12 × 8 cells. Entrance on the bottom side, start cell 5, 2 cells wide, 2 deep → keep-clear zone = cells x 5–6, y 6–7.
+A table is 120 × 60 cm → 3 × 2 cells (rounded up). Dropped at (4, 6) it covers x 4–6, y 6–7, which intersects the zone, so `validate()` returns **"Table #1 blocks the entrance"**; the table and the zone are outlined in red. Moved back to (0, 0) the rectangles no longer intersect and the panel shows **"Layout is valid"**.
 
 ## Essay scenarios
 
 ### 1. Fix a blocked entrance, then generate the checklist
-
-1. Tap **Add booth** and keep the defaults: 600 × 400 cm, 50 cm grid, entrance on the **Bottom** side, starting at cell 5, 2 cells wide, 2 cells deep. Tap **Create booth**.
-2. In the bottom bar, tap the **Table** chip to add a table.
-3. Drag the table into the red hatched zone at the bottom edge. The table and the entrance zone get a red outline, and the issue panel shows **"Table #1 blocks the entrance"**. *(Take a screenshot.)*
-4. Drag the table somewhere else. The panel changes to **"Layout is valid"**. *(Take a screenshot.)*
-5. Add a few more items, then tap the **Checklist** icon. The checklist lists each equipment type with Required / Installed / Remaining counts. *(Take a screenshot.)*
+1. Tap **Add booth**, keep the defaults (600 × 400 cm, 50 cm grid, entrance **Bottom**, start cell 5, 2 wide, 2 deep). Tap **Create booth**.
+2. In the equipment library at the bottom, tap **Table**.
+3. Drag the table into the red hatched zone at the bottom edge → **"Table #1 blocks the entrance"**. *(Screenshot.)*
+4. Drag it away → **"Layout is valid"**. *(Screenshot.)*
+5. Add a few more items and tap the **Checklist** icon. *(Screenshot.)*
 
 ### 2. Add a table after setup has started
+1. Place 3 tables. In the **Checklist**, tap **+** twice on the Table row → **Required 3 · Installed 2 · Remaining 1**. *(Screenshot.)*
+2. Go back and add a 4th table (the library shows `0/4`).
+3. Open the **Checklist** again → **Required 4 · Installed 2 · Remaining 2**. *(Screenshot.)*
 
-1. Place 3 tables in the layout. Open the **Checklist** and tap **+** twice on the Table row. The Table row shows **Required 3 · Installed 2 · Remaining 1**. *(Take a screenshot.)*
-2. Go back to the layout and tap the **Table** chip to add a 4th table. The chip changes to `Table 0/4`.
-3. Open the **Checklist** again. The Table row shows **Required 4 · Installed 2 · Remaining 2**: the installed count is kept and the remainder is recalculated. *(Take a screenshot.)*
+### Invalid input and exceptional cases
+- Booth form: start cell 20 → *"Entrance runs past the booth side (12 cells)"*, **Create booth** is disabled.
+- Grid step 5 → *"Grid step must be at least 10 cm"*.
+- Placing more items than available → *"Chair: 3 placed, only 2 available"* (the extra items are outlined).
+- Locked items cannot be dragged, rotated or deleted.
 
-Tip: if you remove tables after they were installed, the checklist warns **"N extra — remove"**.
-
-### Layout versions
-
-- Use **⋮ → Save version** to save the current layout.
-- **⋮ → Versions** lists saved versions, each with a thumbnail and a **Restore** button.
-- Restoring replaces the layout with the saved one, but **setup progress is kept**.
+### Data kept after a restart
+Close the app completely and open it again: booths, layout, setup progress, versions and the preferences (role, sort order, aisle width…) are all still there. The booth opened last is marked **Last opened**.
 
 ## Editor controls
 
-| Action | Touch / mouse | Keyboard (desktop) |
-|---|---|---|
-| Undo / redo | ↶ ↷ in the top bar | Ctrl+Z / Ctrl+Y (or Ctrl+Shift+Z) |
-| Zoom in / out / fit | + − ⛶ on the board, pinch, Ctrl + mouse wheel | Ctrl+= / Ctrl+− / Ctrl+0 |
-| Pan when zoomed | drag an empty spot of the floor, or scroll | — |
-| Rotate / delete selected | buttons on the floating bar | R / Delete |
-| Clear selection | tap an empty spot | Esc |
-| Move selected by one cell | arrow pad in the properties panel | Arrow keys |
-| Duplicate selected | Duplicate (⋯ menu on phones) | Ctrl+D |
-| Lock / unlock selected | Lock (⋯ menu on phones) | L |
-| Rename selected | Rename (⋯ menu on phones) | F2 |
+| Action | How |
+|---|---|
+| Add an item | Tap it in the equipment library (placed at the first free cell) |
+| Move | Drag the item (snaps to the grid; a ghost shows where it lands) |
+| Select / clear | Tap an item / tap empty floor; tap an issue to select its item |
+| Rotate, delete | Buttons on the floating bar |
+| Duplicate, rename, lock | ⋯ on the floating bar |
+| Zoom | Pinch, or + − ⛶; drag empty floor to pan when zoomed |
+| Undo / redo | ↶ ↷ in the top bar (also the "Undo" button on delete/duplicate/lock messages) |
+| Save / compare versions | ⋮ → Save version, ⋮ → Versions (⇄ compares a version with now) |
+| Share | ⋮ → Share layout: PNG of the floor plan + text summary through the system share sheet |
 
-Undo covers adding, moving, rotating, deleting items, "Move inside" and restoring a version (last 50 steps, kept while the app is open).
+Warnings (amber) are advice and do not make the layout invalid: *narrow aisle* (gap under the minimum aisle width set in Settings, default 90 cm) and *unreachable* (no free path from the entrance).
 
-## More features
-
-- **Lock** an item so it can't be dragged, rotated or deleted by accident (a lock badge shows on the tile).
-- **Rename** an item ("Info desk") — the name replaces "Table #1" everywhere, including issue messages.
-- **Warnings** (amber) are advice and do not make the layout invalid:
-  - *Narrow aisle*: an open gap under 90 cm between two items that face each other.
-  - *Unreachable*: no free path from the entrance to the item.
-- **Catalog**: set a unit cost and a custom colour per equipment type. The layout cost shows in the catalog, the editor and on each booth card.
-- **Compare versions**: on a saved version, tap ⇄ to see it next to the current layout with the per-type count changes, moved items and cost difference.
-- **Home**: search booths by name; cards show the layout with its items.
-
-## Automatic screenshots
-
-Run `.\gradlew.bat :composeApp:desktopTest`. Screenshots of every screen, including both scenarios above, are saved to `composeApp/build/screenshots/`.
+The optional 3D extension is not implemented.
